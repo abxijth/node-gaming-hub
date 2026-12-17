@@ -1,0 +1,124 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 24% 4%;
+    --foreground: 230 30% 96%;
+    --card: 240 18% 7%;
+    --card-foreground: 230 30% 96%;
+    --popover: 240 20% 6%;
+    --popover-foreground: 230 30% 96%;
+    --primary: 258 90% 66%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 189 94% 50%;
+    --secondary-foreground: 200 80% 8%;
+    --muted: 240 14% 12%;
+    --muted-foreground: 232 14% 65%;
+    --accent: 240 16% 13%;
+    --accent-foreground: 230 30% 96%;
+    --destructive: 350 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 14% 16%;
+    --input: 240 14% 20%;
+    --ring: 189 94% 50%;
+    --radius: 0.85rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100dvh;
+    background-image:
+      radial-gradient(60rem 32rem at 85% -10%, hsl(258 90% 40% / 0.16), transparent 60%),
+      radial-gradient(46rem 26rem at -10% 20%, hsl(189 94% 40% / 0.1), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  ::selection {
+    background: hsl(258 90% 66% / 0.4);
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  .section {
+    @apply py-16 sm:py-20 lg:py-24;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.2em] text-secondary;
+  }
+
+  .surface {
+    @apply rounded-2xl border border-white/[0.07] bg-card/80;
+  }
+
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, hsl(240 14% 22% / 0.35) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(240 14% 22% / 0.35) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  .prose-legal h3 {
+    @apply mt-8 text-lg font-semibold text-foreground;
+  }
+  .prose-legal p,
+  .prose-legal li {
+    @apply text-[15px] leading-relaxed text-muted-foreground;
+  }
+  .prose-legal p {
+    @apply mt-3;
+  }
+  .prose-legal ul {
+    @apply mt-3 list-disc space-y-1.5 pl-5;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .safe-bottom {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
