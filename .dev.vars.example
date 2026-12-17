@@ -1,0 +1,17 @@
+# ---------------------------------------------------------------------------
+# Cloudflare Pages Functions local development secrets.
+# Copy to `.dev.vars` for `npm run api:dev` (wrangler pages dev) and NEVER commit.
+# In production, set these in Cloudflare Pages → Settings → Environment variables.
+# ---------------------------------------------------------------------------
+
+# Supabase project URL and service-role key. The service-role key must stay server-side.
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
+
+# Turnstile secret key. Leave blank locally only if using DEV_BYPASS_CAPTCHA below.
+TURNSTILE_SECRET_KEY=YOUR_TURNSTILE_SECRET_KEY
+
+# Local-only CAPTCHA bypass. Must NOT be `true` in production, and is only honoured
+# when ENVIRONMENT !== "production". Remove/omit in the production environment.
+DEV_BYPASS_CAPTCHA=true
+ENVIRONMENT=development
