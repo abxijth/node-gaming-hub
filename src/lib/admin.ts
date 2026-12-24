@@ -1,6 +1,9 @@
 import { supabase } from './supabase';
 
 const FRIENDLY_ERRORS: Record<string, string> = {
+  PRICE_CHANGED: 'The rate changed. Refresh the quote before recording a payment.',
+  PAYMENT_NOT_CONFIRMED: 'Confirm that you received the payment before assigning a station.',
+  CHECK_IN_WINDOW: 'Check in during the reserved session. Reschedule if the customer needs a different time.',
   FORBIDDEN: 'You do not have permission to perform this action.',
   SLOT_UNAVAILABLE: 'That time slot is no longer available. Pick another time.',
   ZONE_NOT_FOUND: 'That zone could not be found.',

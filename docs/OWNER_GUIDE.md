@@ -121,8 +121,8 @@ Go to **Pricing & offers**:
 
 ### Session pricing
 - Select a zone, then add/edit session lengths and price per station.
-- **How pricing works:** each booking needs `ceil(players ÷ players_per_resource)` stations. PC Arena and VR Zone have 1 player per station; Console Lounge seats up to 4 players per console (so 2–4 players still uses one console at one station price).
-- Example: PC Arena 1 hour = ₹100/station → 2 players = ₹200; Console Lounge 1 hour = ₹150/station → 4 players = ₹150 (one console).
+- **How pricing works:** each booking needs `ceil(players ÷ players_per_resource)` setups. The default catalogue has three PlayStation setups and one sim racing rig. The sim rig is for one driver at a time.
+- Add an active session rate before making a setup available for online booking. Existing reservations retain their original price.
 - Toggle **Website** off to hide a duration without deleting it. Changes apply to new quotes/bookings immediately; existing bookings keep their pinned price.
 
 ### Offers & discounts
@@ -136,7 +136,7 @@ Go to **Pricing & offers**:
 ## 9. Zones & resources (Owner only)
 
 - **Zones:** edit name, tagline, description, equipment text, features, accent colour, player min/max, players per station, sort order, active state and optional image URL.
-- **Resources/stations:** add or rename individual stations (e.g. `PC-06`, `CONSOLE-03`, `VR-03`). Each active station adds real bookable capacity. Deactivate broken equipment so it stops being allocated.
+- **Resources/stations:** add or rename individual setups (e.g. `CONSOLE-03`, `SIM-01`). Each active station adds real bookable capacity. Deactivate unavailable equipment so it stops being allocated.
 - Deleting/deactivating stations does not affect existing bookings, but make sure no future bookings rely on equipment you remove; the system will still keep existing allocations until changed.
 - Don't change `players_per_resource` casually: it changes how many stations a booking needs.
 
@@ -154,35 +154,22 @@ Go to **Pricing & offers**:
 ## 11. Website content (Owner only)
 
 Edit the text visitors see:
-- Hero section, homepage section headings/subtitles, FAQ, legal pages (Privacy policy, Booking terms), footer note.
+- Homepage FAQ and legal pages (Privacy policy and Booking terms). Update Contact information under **Hours & settings**.
 - Keep **Privacy policy** and **Booking terms** accurate for your business (data collected, payments, cancellations/refunds, memberships, conduct). Save changes and refresh the public site to check.
 
 ---
 
-## 12. Gallery (Owner only)
-
-- Upload photos (JPEG/PNG/WebP/GIF, max 5 MB) to the gallery bucket; add title, caption, category, sort order, and publish/unpublish. Published photos appear on `/gallery`; drag/sort order controls display order. Delete removes the item and its stored image.
-
----
-
-## 13. Events & tournaments (Owner only)
-
-- Create events/tournaments/offers with title, summary, description, type, start/end time (IST), venue info, entry fee, capacity, featured flag and status.
-- Only **Published** events appear on `/events`. Turn `registration_open` on/off to control the public Register button. Server-side checks enforce registration close, capacity and one registration per mobile number per event. Open an event's registrations panel to view attendees, update statuses and export the attendee CSV.
-
----
-
-## 14. Staff accounts (Owner only)
+## 12. Staff accounts (Owner only)
 
 - **Staff** lists all accounts. Create an account with full name, email, temporary password and role (`staff` or `owner`). Staff receive an email-confirmed auth account immediately and can sign in at `/admin/login`.
 - Edit name/role/active status; reset password. You cannot remove your own owner access or deactivate the last active owner.
 - **What staff can do:** Dashboard, Bookings, Calendar, Memberships, Customers, Payments, Messages.
-- **What only owners can do:** Zones/resources, pricing & promotions, content, gallery, events, hours/settings, staff, audit logs.
+- **What only owners can do:** Zones/resources, pricing & promotions, content, hours/settings, staff, audit logs.
 - Deactivate a staff account immediately when someone leaves; their existing session loses access on next request/profile refresh. For password sharing concerns, reset the password and ask them to sign out.
 
 ---
 
-## 15. Audit logs & exports (Owner only)
+## 13. Audit logs & exports (Owner only)
 
 - **Audit logs** record configuration changes, staff changes, bookings/payments/membership actions and other important events with who/when/what. Use it to investigate mistakes or disputes.
 - **CSV exports** are available for operational lists (e.g. bookings, customers, memberships, payments). Excel formula injection is neutralised (leading formula characters are prefixed safely). Export only when needed and store files securely — they contain customer data.

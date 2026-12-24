@@ -1,286 +1,265 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarCheck,
-  Clock,
-  CreditCard,
-  RefreshCw,
-  Ticket,
-  UsersRound,
-  Wallet,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock, StatCard } from '@/components/admin/ui';
-import { BookingStatusBadge, PaymentStatusBadge } from '@/components/StatusBadges';
-import { supabase } from '@/lib/supabase';
-import { formatIstDateTime, formatIstTime } from '@/lib/time';
-import { friendlyError, rpc } from '@/lib/admin';
-import { formatPaise } from '@/lib/utils';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowUpRight, MoreHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
+import { AdminPageHeader, ConfirmDialog, ErrorBlock, LoadingBlock } from '@/components/admin/ui';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useAdminCollections } from '@/hooks/useAdminCollections';
+import { friendlyError, rpc } from '@/lib/admin';
+import { formatIstDateTime, formatIstRange, formatIstTime } from '@/lib/time';
+import type { BookingStatus, PaymentStatus } from '@/lib/types';
+import { cn, formatPaise } from '@/lib/utils';
+import { BookingDialogs } from './BookingsPage';
 
-function istDayBounds(): { start: string; end: string } {
-  const now = new Date();
-  const shifted = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
-  const day = shifted.toISOString().slice(0, 10);
-  return {
-    start: new Date(`${day}T00:00:00+05:30`).toISOString(),
-    end: new Date(`${day}T23:59:59.999+05:30`).toISOString(),
-  };
-}
-
-interface UpcomingRow {
+type ReceptionBooking = {
   id: string;
   reference: string;
-  status: 'pending' | 'confirmed' | 'checked_in' | 'completed' | 'cancelled' | 'expired' | 'no_show';
-  payment_status: 'unpaid' | 'pending_verification' | 'partial' | 'paid' | 'refunded';
   customer_name: string;
-  customer_phone: string | null;
-  players: number;
   starts_at: string;
-  total_paise: number;
-  zone: { name: string } | null;
+  ends_at: string;
+  status: 'pending' | 'confirmed' | 'checked_in';
+  payment_status: PaymentStatus;
+  payment_method: string;
+  expires_at: string | null;
+  experience: string;
+  station_ids: string[];
+};
+
+interface ReceptionSnapshot {
+  venue_open: boolean;
+  stations: { id: string; code: string; name: string; experience: string; is_active: boolean; closure: string | null }[];
+  bookings: ReceptionBooking[];
+  payment_queue: { id: string; customer_name: string | null; amount_paise: number; reference: string | null }[];
+  pending_payments: number;
 }
 
-interface PendingPaymentRow {
-  id: string;
-  amount_paise: number;
-  method: string;
-  reference: string | null;
-  created_at: string;
-  booking: { reference: string; customer_name: string } | null;
-  membership_id: string | null;
+const statusTone = {
+  active: 'border-primary/40 bg-accent text-accent-foreground',
+  waiting: 'border-amber-400/40 text-amber-300',
+  open: 'border-emerald-400/35 text-emerald-300',
+  closed: 'text-muted-foreground',
+};
+
+function liveLabel(booking: ReceptionBooking | undefined, now: number) {
+  if (booking?.status !== 'checked_in') return null;
+  const minutes = Math.ceil((Date.parse(booking.ends_at) - now) / 60_000);
+  if (minutes <= 0) return 'Time up';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours ? `${hours}h ${rest}m left` : `${minutes} min left`;
 }
 
 export function DashboardPage() {
-  const stats = useQuery({
+  const client = useQueryClient();
+  const [now, setNow] = useState(Date.now);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState<ReceptionBooking | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 10_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const desk = useQuery({
     queryKey: ['admin-dashboard'],
-    queryFn: async () => {
-      const { start, end } = istDayBounds();
-      const nowIso = new Date().toISOString();
-      const soonIso = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString();
-
-      const [todayBookings, pendingPayments, upcoming, activeMembers, todayPayments] = await Promise.all([
-        supabase
-          .from('bookings')
-          .select('id, status, total_paise, payment_status, starts_at, zone:zones(name)')
-          .gte('starts_at', start)
-          .lte('starts_at', end),
-        supabase
-          .from('payments')
-          .select('id, amount_paise, method, reference, created_at, membership_id, booking:bookings(reference, customer_name)')
-          .eq('status', 'pending_verification')
-          .order('created_at', { ascending: true })
-          .limit(10),
-        supabase
-          .from('bookings')
-          .select('id, reference, status, payment_status, customer_name, customer_phone, players, starts_at, total_paise, zone:zones(name)')
-          .in('status', ['pending', 'confirmed', 'checked_in'])
-          .gte('starts_at', new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())
-          .lte('starts_at', soonIso)
-          .order('starts_at', { ascending: true })
-          .limit(8),
-        supabase
-          .from('memberships')
-          .select('id', { count: 'exact', head: true })
-          .eq('status', 'active')
-          .gte('expires_at', nowIso),
-        supabase
-          .from('payments')
-          .select('amount_paise, status')
-          .eq('status', 'verified')
-          .gte('verified_at', start)
-          .lte('verified_at', end),
-      ]);
-
-      const error = todayBookings.error ?? pendingPayments.error ?? upcoming.error ?? activeMembers.error ?? todayPayments.error;
-      if (error) throw error;
-
-      const todayRows = (todayBookings.data ?? []) as unknown as { status: string; starts_at: string; total_paise: number; zone: { name: string } | null }[];
-      const revenueToday = (todayPayments.data ?? []).reduce((sum, row) => sum + (row.amount_paise ?? 0), 0);
-      const pendingCount = todayRows.filter((row) => row.status === 'pending').length;
-
-      return {
-        todayCount: todayRows.length,
-        todayRevenue: revenueToday,
-        pendingToday: pendingCount,
-        pendingPayments: (pendingPayments.data ?? []) as unknown as PendingPaymentRow[],
-        upcoming: (upcoming.data ?? []) as unknown as UpcomingRow[],
-        activeMembers: activeMembers.count ?? 0,
-      };
+    queryFn: () => rpc<ReceptionSnapshot>('admin_reception_snapshot'),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+  const collections = useAdminCollections();
+  const transition = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: BookingStatus }) =>
+      status === 'checked_in' ? rpc('admin_check_in_at_reception', { p_booking_id: id })
+        : rpc('admin_update_booking_status', { p_booking_id: id, p_new_status: status }),
+    onMutate: () => setActionError(null),
+    onSuccess: (_, { status }) => {
+      setFinishing(null);
+      toast.success(status === 'checked_in' ? 'Customer checked in.' : status === 'completed' ? 'Session ended.' : 'Booking confirmed.');
+      for (const key of ['admin-dashboard', 'admin-calendar', 'admin-bookings', 'admin-booking-detail', 'admin-memberships']) {
+        void client.invalidateQueries({ queryKey: [key] });
+      }
     },
-    refetchInterval: 60_000,
+    onError: (error) => {
+      setActionError(friendlyError(error));
+      void desk.refetch();
+    },
+  });
+  const expiry = useMutation({
+    mutationFn: () => rpc('admin_run_maintenance'),
+    onSuccess: () => {
+      toast.success('Expired holds and memberships checked.');
+      void desk.refetch();
+      void client.invalidateQueries({ queryKey: ['admin-bookings'] });
+      void client.invalidateQueries({ queryKey: ['admin-memberships'] });
+    },
+    onError: (error) => toast.error(friendlyError(error)),
   });
 
-  const runMaintenance = async () => {
-    try {
-      const result = await rpc<{ expired_bookings: number; expired_memberships: number }>('admin_run_maintenance');
-      toast.success(
-        `Maintenance complete: ${result.expired_bookings} hold${result.expired_bookings === 1 ? '' : 's'} expired, ${result.expired_memberships} membership${result.expired_memberships === 1 ? '' : 's'} expired.`,
-      );
-      void stats.refetch();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Maintenance failed.');
-    }
-  };
+  const snapshot = desk.data;
+  const bookings = (snapshot?.bookings ?? []).filter((row) => row.status !== 'pending' || !row.expires_at || Date.parse(row.expires_at) > now);
+  const arrivals = bookings.filter((row) => row.status === 'confirmed' && Date.parse(row.ends_at) > now);
+  const pending = bookings.filter((row) => row.status === 'pending');
+  const active = bookings.filter((row) => row.status === 'checked_in');
+  const nowLabel = formatIstTime(new Date(now).toISOString());
 
-  const data = stats.data;
+  function start(booking: ReceptionBooking) {
+    if (booking.payment_status === 'paid' || booking.payment_method === 'membership') {
+      transition.mutate({ id: booking.id, status: 'checked_in' });
+    } else {
+      setDetailId(booking.id);
+    }
+  }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Dashboard"
-        description="Today’s activity and tasks that need attention."
+    <div className="space-y-5">
+      <AdminPageHeader title="Reception" description={`${formatIstDateTime(new Date(now).toISOString())} IST`}
         actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => void stats.refetch()} disabled={stats.isFetching}>
-              <RefreshCw className={`h-4 w-4 ${stats.isFetching ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => void runMaintenance()}>
-              <Clock className="h-4 w-4" /> Run expiry check
-            </Button>
-            <Button asChild size="sm">
-              <Link to="/admin/bookings?new=1">New walk-in</Link>
-            </Button>
-          </>
-        }
-      />
-
-      {stats.isLoading && <LoadingBlock label="Loading dashboard…" />}
-      {stats.isError && <ErrorBlock message={friendlyError(stats.error)} onRetry={() => void stats.refetch()} />}
-
-      {data && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <StatCard label="Sessions today" value={data.todayCount} hint={`${data.pendingToday} awaiting confirmation`} icon={<CalendarCheck className="h-4 w-4" />} tone="violet" />
-            <StatCard label="Collected today" value={formatPaise(data.todayRevenue)} hint="Verified payments recorded today" icon={<CreditCard className="h-4 w-4" />} tone="emerald" />
-            <StatCard label="Payments to verify" value={data.pendingPayments.length} hint="Customer-submitted UPI references" icon={<AlertTriangle className="h-4 w-4" />} tone="amber" />
-            <StatCard label="Upcoming (36 hrs)" value={data.upcoming.length} hint="Pending, confirmed & in-session" icon={<Ticket className="h-4 w-4" />} tone="cyan" />
-            <StatCard label="Active memberships" value={data.activeMembers} hint="Not expired" icon={<Wallet className="h-4 w-4" />} />
+          <div className="flex items-center gap-3">
+            {snapshot && <span className="text-sm text-muted-foreground">{snapshot.venue_open ? 'Within opening hours' : 'Outside opening hours'}</span>}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Reception actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => { void desk.refetch(); void collections.refetch(); }}>Refresh reception</DropdownMenuItem>
+                <DropdownMenuItem disabled={expiry.isPending} onSelect={() => expiry.mutate()}>Run expiry check</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-
-          <div className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
-            <div className="surface overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] p-5">
-                <div>
-                  <h2 className="font-semibold">Upcoming sessions</h2>
-                  <p className="text-xs text-muted-foreground">Next 36 hours, including sessions currently underway.</p>
-                </div>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to="/admin/bookings">
-                    All bookings <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
+        } />
+      {desk.isPending && <LoadingBlock label="Loading station availability…" />}
+      {desk.isError && <ErrorBlock message={friendlyError(desk.error, 'Could not refresh station availability.')} onRetry={() => void desk.refetch()} />}
+      {actionError && !finishing && <ErrorBlock message={actionError} />}
+      {snapshot && (
+        <div className="grid items-start gap-7 min-[960px]:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-7">
+            <section aria-labelledby="station-heading">
+              <div className="flex items-center justify-between gap-4 pb-3">
+                <h2 id="station-heading" className="text-lg font-semibold">Stations</h2>
+                <span className="text-sm text-muted-foreground">{active.length} in session · {nowLabel}</span>
               </div>
-              {data.upcoming.length === 0 ? (
-                <div className="p-5">
-                  <EmptyBlock title="No upcoming sessions" description="New online bookings and walk-ins will appear here." />
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>When</TableHead>
-                      <TableHead>Customer</TableHead>
-                      <TableHead>Session</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.upcoming.map((booking) => (
-                      <TableRow key={booking.id}>
-                        <TableCell className="whitespace-nowrap">
-                          <p className="font-medium">{formatIstTime(booking.starts_at)}</p>
-                          <p className="text-xs text-muted-foreground">{formatIstDateTime(booking.starts_at).split('•')[0]}</p>
-                        </TableCell>
-                        <TableCell>
-                          <p className="font-medium">{booking.customer_name}</p>
-                          <p className="text-xs text-muted-foreground">{booking.customer_phone}</p>
-                        </TableCell>
-                        <TableCell>
-                          <p>{booking.zone?.name ?? '—'}</p>
-                          <p className="text-xs text-muted-foreground">{booking.players} player{booking.players > 1 ? 's' : ''} · {booking.reference}</p>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col items-start gap-1">
-                            <BookingStatusBadge status={booking.status} />
-                            {booking.payment_status === 'pending_verification' && <PaymentStatusBadge status={booking.payment_status} />}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">{formatPaise(booking.total_paise)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
+              <ul className="divide-y rounded-md border bg-card">
+                {!snapshot.stations.length && <li className="p-4 text-sm text-muted-foreground">No stations are configured.</li>}
+                {snapshot.stations.map((station) => {
+                  const assigned = bookings.filter((row) => row.station_ids.includes(station.id));
+                  const running = assigned.find((row) => row.status === 'checked_in');
+                  const current = running ?? assigned.find((row) => Date.parse(row.starts_at) <= now && Date.parse(row.ends_at) > now);
+                  const next = assigned.find((row) => row !== current && Date.parse(row.starts_at) > now);
+                  const unavailable = !station.is_active || Boolean(station.closure) || !snapshot.venue_open;
+                  const remaining = liveLabel(current, now);
+                  const tone = current ? running && remaining !== 'Time up' ? 'active' : 'waiting' : unavailable ? 'closed' : 'open';
+                  const status = running ? remaining === 'Time up' ? 'Time up' : 'In session'
+                    : current ? current.status === 'pending' ? 'On hold' : 'Awaiting check-in'
+                      : unavailable ? !station.is_active ? 'Offline' : 'Closed' : 'Available';
 
-            <div className="space-y-5">
-              <div className="surface overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] p-5">
-                  <div>
-                    <h2 className="font-semibold">Payments to verify</h2>
-                    <p className="text-xs text-muted-foreground">Never auto-verified — check each manually.</p>
-                  </div>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link to="/admin/payments">Review</Link>
-                  </Button>
-                </div>
-                {data.pendingPayments.length === 0 ? (
-                  <p className="p-5 text-sm text-muted-foreground">No payments waiting for verification.</p>
-                ) : (
-                  <ul className="divide-y divide-white/[0.06]">
-                    {data.pendingPayments.map((payment) => (
-                      <li key={payment.id} className="flex items-start justify-between gap-3 p-4 text-sm">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">
-                            {payment.booking ? payment.booking.customer_name : 'Membership payment'}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {payment.booking ? `Booking ${payment.booking.reference}` : 'Membership activation/renewal'} · {payment.method.toUpperCase()}
-                            {payment.reference ? ` · ${payment.reference}` : ''}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">{formatIstDateTime(payment.created_at)}</p>
-                        </div>
-                        <span className="whitespace-nowrap font-semibold text-amber-200">{formatPaise(payment.amount_paise)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                  return (
+                    <li key={station.id} className="grid gap-2 p-4 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(0,1.2fr)_9rem] sm:items-center sm:gap-4">
+                      <div className="min-w-0">
+                        <p className="font-semibold">{station.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{station.experience} · {station.code}</p>
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        {current ? (
+                          <>
+                            <button type="button" className="text-left text-sm font-medium hover:underline" onClick={() => setDetailId(current.id)}>{current.customer_name}</button>
+                            <p className="text-xs text-muted-foreground">{formatIstRange(current.starts_at, current.ends_at)}{remaining && remaining !== 'Time up' ? ` · ${remaining}` : ''}</p>
+                          </>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">{station.closure || (next ? `Next ${formatIstTime(next.starts_at)} · ${next.customer_name}` : 'No upcoming assignment')}</p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        <Badge variant="outline" className={cn('whitespace-nowrap font-medium', statusTone[tone])}>{status}</Badge>
+                        {running && <Button size="sm" variant="outline" disabled={transition.isPending} onClick={() => { setActionError(null); setFinishing(running); }}>End</Button>}
+                        {current?.status === 'confirmed' && (
+                          <Button size="sm" variant="outline" disabled={transition.isPending} onClick={() => start(current)}>
+                            {current.payment_status === 'paid' || current.payment_method === 'membership' ? 'Check in' : 'Open booking'}
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+            <section aria-labelledby="arrivals-heading">
+              <div className="flex items-center justify-between gap-3 border-b pb-2">
+                <h2 id="arrivals-heading" className="text-lg font-semibold">Arrivals</h2>
+                <Button asChild size="sm" variant="ghost"><Link to="/admin/calendar">View calendar <ArrowUpRight /></Link></Button>
               </div>
-
-              <div className="surface p-5">
-                <h2 className="font-semibold">Quick actions</h2>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button asChild variant="outline" size="sm" className="justify-start">
-                    <Link to="/admin/bookings?status=pending">
-                      <Ticket className="h-4 w-4" /> Confirm bookings
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm" className="justify-start">
-                    <Link to="/admin/memberships">
-                      <Wallet className="h-4 w-4" /> Activate member
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm" className="justify-start">
-                    <Link to="/admin/customers">
-                      <UsersRound className="h-4 w-4" /> Customers
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm" className="justify-start">
-                    <Link to="/admin/calendar">
-                      <CalendarCheck className="h-4 w-4" /> Calendar
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            </div>
+              {!arrivals.length && <p className="py-4 text-sm text-muted-foreground">No confirmed arrivals in the next 36 hours.</p>}
+              <ul className="divide-y">
+                {arrivals.slice(0, 8).map((booking) => (
+                  <li key={booking.id} className="flex items-center gap-3 py-3 text-sm">
+                    <time className="min-w-[7rem] text-muted-foreground" dateTime={booking.starts_at}>{formatIstDateTime(booking.starts_at)}</time>
+                    <div className="min-w-0 flex-1"><p className="font-medium">{booking.customer_name}</p><p className="text-xs text-muted-foreground">{booking.experience} · {booking.reference}</p></div>
+                    <Button size="sm" variant="ghost" onClick={() => setDetailId(booking.id)}>Open</Button>
+                  </li>
+                ))}
+              </ul>
+              {arrivals.length > 8 && <Button asChild variant="link" size="sm"><Link to="/admin/bookings?status=confirmed">View all arrivals</Link></Button>}
+            </section>
           </div>
-        </>
+          <aside className="space-y-6">
+            <section aria-labelledby="attention-heading">
+              <h2 id="attention-heading" className="border-b pb-3 text-lg font-semibold">Needs attention</h2>
+              <div className="py-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">Booking confirmations</h3>
+                  {pending.length > 0 && <Badge variant="outline" className={statusTone.waiting}>{pending.length}</Badge>}
+                </div>
+                {!pending.length && <p className="mt-2 text-sm text-muted-foreground">No bookings waiting for confirmation.</p>}
+                <ul className="mt-1 divide-y">
+                  {pending.slice(0, 5).map((booking) => (
+                    <li className="flex items-center justify-between gap-2 py-2 text-sm" key={booking.id}>
+                      <div>
+                        <p>{booking.customer_name}</p>
+                        <p className="text-xs text-muted-foreground">{booking.reference} · {booking.experience}</p>
+                        <p className="text-xs text-muted-foreground">{formatIstDateTime(booking.starts_at)}</p>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => setDetailId(booking.id)}>Review</Button>
+                    </li>
+                  ))}
+                </ul>
+                {pending.length > 5 && <Button asChild variant="link" size="sm"><Link to="/admin/bookings?status=pending">View confirmations</Link></Button>}
+              </div>
+              <div className="border-t py-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">Payment verification</h3>
+                  {snapshot.pending_payments > 0 && <Badge variant="outline" className={statusTone.waiting}>{snapshot.pending_payments}</Badge>}
+                </div>
+                {!snapshot.pending_payments && <p className="mt-2 text-sm text-muted-foreground">No payments waiting.</p>}
+                <ul className="mt-1 divide-y">
+                  {snapshot.payment_queue.map((payment) => (
+                    <li key={payment.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                      <div><p>{payment.customer_name ?? 'Customer'} · {formatPaise(payment.amount_paise)}</p><p className="text-xs text-muted-foreground">{payment.reference ?? 'No reference'}</p></div>
+                      <Button asChild variant="ghost" size="sm"><Link to={`/admin/payments?review=${payment.id}`}>Review</Link></Button>
+                    </li>
+                  ))}
+                </ul>
+                {snapshot.pending_payments > 5 && <Button asChild variant="link" size="sm"><Link to="/admin/payments">View verification queue</Link></Button>}
+              </div>
+            </section>
+            <section aria-labelledby="collections-heading" className="border-y py-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="collections-heading" className="text-sm font-semibold">Collected today</h2>
+                <Button asChild size="sm" variant="ghost"><Link to="/admin/payments?view=today">Ledger <ArrowUpRight /></Link></Button>
+              </div>
+              {collections.isError && <ErrorBlock message={friendlyError(collections.error)} onRetry={() => void collections.refetch()} />}
+              {!collections.isError && <p className="mt-1 text-2xl font-semibold">{collections.data ? formatPaise(collections.data.total_paise) : '—'}</p>}
+              {collections.data && <p className="mt-1 text-xs text-muted-foreground">{collections.data.count} verified payments</p>}
+            </section>
+          </aside>
+        </div>
       )}
+      <BookingDialogs bookingId={detailId} onClose={() => setDetailId(null)} />
+      <ConfirmDialog open={Boolean(finishing)} onOpenChange={(open) => { if (!open && !transition.isPending) { setFinishing(null); setActionError(null); } }}
+        title="End this session?" description={finishing ? `${finishing.customer_name} · ${finishing.reference}. This releases the assigned station.` : undefined}
+        confirmLabel="End session" busy={transition.isPending}
+        onConfirm={() => { if (finishing) transition.mutate({ id: finishing.id, status: 'completed' }); }}>
+        {actionError && <ErrorBlock message={actionError} />}
+      </ConfirmDialog>
     </div>
   );
 }

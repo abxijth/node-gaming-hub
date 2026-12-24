@@ -18,7 +18,7 @@ export const STATUS_META: Record<BookingStatus, { label: string; tone: string; d
   },
   confirmed: {
     label: 'Confirmed',
-    tone: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    tone: 'bg-accent text-accent-foreground border-primary/40',
     description: 'Reservation confirmed and equipment held.',
   },
   checked_in: {

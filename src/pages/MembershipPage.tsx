@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Clock, HelpCircle, MessageCircle, Send, Sparkles, Users } from 'lucide-react';
+import { CheckCircle2, Clock, MessageCircle, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -72,9 +73,8 @@ export function MembershipPage() {
   return (
     <>
       <PageHero
-        eyebrow="Membership"
-        title="Level up your hours"
-        subtitle="Prepaid gaming hours that work across every zone. Pick a plan, visit when you like, and use your member code when booking online or at the desk."
+        title="Memberships"
+        subtitle="Prepay for gaming time and use your membership code when you book."
       />
 
       <section className="section" id="plans">
@@ -93,25 +93,24 @@ export function MembershipPage() {
           {!isLoading && !isError && data && data.plans.length > 0 && (
             <div className="grid gap-5 md:grid-cols-3">
               {data.plans.map((plan) => (
-                <div
+                <Card
                   key={plan.id}
                   id={plan.slug}
-                  className={`relative flex flex-col rounded-2xl border bg-card/80 p-6 sm:p-7 ${
-                    plan.is_popular ? 'border-primary/50 shadow-[0_0_45px_-20px_hsl(258_90%_60%/0.8)]' : 'border-white/[0.07]'
-                  }`}
+                  className={`flex flex-col ${plan.is_popular ? 'border-primary/50' : ''}`}
                 >
-                  {plan.is_popular && (
-                    <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-white">
-                      <Sparkles className="h-3 w-3" /> Best value
-                    </span>
-                  )}
-                  <h2 className="font-display text-xl font-bold">{plan.name}</h2>
-                  {plan.description && <p className="mt-1.5 text-sm text-muted-foreground">{plan.description}</p>}
-                  <div className="mt-6 flex items-baseline gap-1.5">
+                  <CardHeader>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-3xl font-bold">{plan.name}</h2>
+                      {plan.is_popular && <Badge variant="secondary">Popular plan</Badge>}
+                    </div>
+                    {plan.description && <p className="text-sm text-muted-foreground">{plan.description}</p>}
+                  </CardHeader>
+                  <CardContent className="flex-1">
+                  <div className="flex items-baseline gap-1.5">
                     <span className="font-display text-4xl font-bold">{formatPaise(plan.price_paise)}</span>
                     <span className="text-sm text-muted-foreground">/ {plan.validity_days} days</span>
                   </div>
-                  <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-secondary">
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                     <Clock className="h-4 w-4" /> {formatHoursFromMinutes(plan.minutes)} of gaming
                   </p>
                   <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted-foreground">
@@ -124,59 +123,35 @@ export function MembershipPage() {
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" /> Valid for {plan.validity_days} days from activation
                     </li>
                   </ul>
+                  </CardContent>
+                  <CardFooter>
                   <Button
                     type="button"
-                    className="mt-6"
+                    className="w-full"
                     variant={plan.is_popular ? 'default' : 'outline'}
                     onClick={() => {
                       setPlanId(plan.id);
                       setValue('plan_id', plan.id);
                       setValue('message', `I'm interested in the ${plan.name} membership.`);
-                      document.getElementById('enquiry')?.scrollIntoView({ behavior: 'smooth' });
+                      document.getElementById('enquiry')?.focus();
                     }}
                   >
                     Enquire about {plan.name}
                   </Button>
-                </div>
+                  </CardFooter>
+                </Card>
               ))}
             </div>
           )}
         </div>
       </section>
 
-      <section className="section border-y border-white/[0.06] bg-black/20">
-        <div className="container grid gap-6 lg:grid-cols-3">
-          <div className="surface p-6">
-            <Users className="h-5 w-5 text-violet-300" />
-            <h3 className="mt-4 font-display text-lg font-semibold">One plan, every zone</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Use your prepaid hours in the PC Arena, Console Lounge or VR Zone. Hours are tracked in minutes and deducted once per session based on the session length you book.
-            </p>
-          </div>
-          <div className="surface p-6">
-            <Clock className="h-5 w-5 text-cyan-300" />
-            <h3 className="mt-4 font-display text-lg font-semibold">Simple 30-day validity</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Your hours are valid for the plan period from activation. Renew before or after expiry to add fresh hours and extend your validity from the later date.
-            </p>
-          </div>
-          <div className="surface p-6">
-            <HelpCircle className="h-5 w-5 text-pink-300" />
-            <h3 className="mt-4 font-display text-lg font-semibold">Activated at the desk</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Send an enquiry or visit the hub. Our team activates your membership, records your payment and shares your unique member code for online bookings.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="enquiry">
+      <section className="section scroll-mt-16 border-t" id="enquiry" tabIndex={-1}>
         <div className="container grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
-            <p className="eyebrow">Get started</p>
-            <h2 className="mt-3 font-display text-3xl font-bold">Interested in a membership?</h2>
+            <h2 className="text-4xl font-bold">Ask about a plan</h2>
             <p className="mt-3 max-w-md text-muted-foreground">
-              Share your details and our team will get in touch to activate your plan. No online payment is needed — memberships are confirmed at the venue or via UPI.
+              Send an enquiry and we’ll help you choose a plan. Staff activate your membership and give you a code to use when booking.
             </p>
             {whatsapp && (
               <Button asChild variant="outline" className="mt-5">
@@ -187,7 +162,7 @@ export function MembershipPage() {
             )}
             <div className="mt-6 text-sm text-muted-foreground">
               Already a member?{' '}
-              <Link to="/booking" className="font-medium text-secondary hover:underline">
+              <Link to="/booking" className="font-medium text-primary hover:underline">
                 Use your member code when booking a slot
               </Link>
               .

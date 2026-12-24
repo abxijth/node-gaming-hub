@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Download, Loader2, RefreshCw, RotateCcw, Search, X } from 'lucide-react';
+import { Check, Download, Loader2, RotateCcw, Search, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock, StatCard } from '@/components/admin/ui';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/admin/ui';
+import { useAdminCollections } from '@/hooks/useAdminCollections';
 import { friendlyError, rpc, todayIst } from '@/lib/admin';
 import { downloadCsv } from '@/lib/csv';
-import { supabase } from '@/lib/supabase';
 import { formatIstDateTime } from '@/lib/time';
 import { formatPaise } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -39,61 +43,59 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 type ReviewAction = 'verify' | 'reject' | 'refund';
+type LedgerView = 'review' | 'today' | 'history';
+const PAGE_SIZE = 50;
 
 export function PaymentsPage() {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState('pending_verification');
-  const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const requestedView = params.get('view');
+  const view: LedgerView = requestedView === 'today' || requestedView === 'history' ? requestedView : 'review';
+  const reviewId = params.get('review');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState(params.get('q') ?? '');
+  const term = useDeferredValue(search.trim());
+  const [date, setDate] = useState('');
+  const [page, setPage] = useState(0);
+  const [checkedReceipt, setCheckedReceipt] = useState(false);
   const [reviewing, setReviewing] = useState<{ payment: PaymentRow; action: ReviewAction } | null>(null);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const day = todayIst();
+  const collections = useAdminCollections(day);
+  const selectedDate = view === 'today' ? day : view === 'history' ? date || null : null;
+  const queryArgs = { p_view: view, p_date: selectedDate, p_search: term || null, p_status: statusFilter === 'all' ? null : statusFilter };
 
   const paymentsQuery = useQuery({
-    queryKey: ['admin-payments'],
-    queryFn: async () => {
-      const { data, error: err } = await supabase
-        .from('payments')
-        .select(
-          'id, amount_paise, method, reference, status, notes, created_at, verified_at, booking_id, membership_id, booking:bookings(reference, customer_name, customer_phone), membership:memberships(member_code, customer:customers(name, phone))',
-        )
-        .order('created_at', { ascending: false })
-        .limit(500);
-      if (err) throw err;
-      return (data ?? []) as unknown as PaymentRow[];
-    },
+    queryKey: ['admin-payments', queryArgs, page],
+    queryFn: () => rpc<{ rows: PaymentRow[]; count: number }>('admin_payment_ledger', {
+      ...queryArgs, p_offset: page * PAGE_SIZE, p_limit: PAGE_SIZE,
+    }),
   });
-
-  const allRows = paymentsQuery.data ?? [];
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return allRows.filter((row) => {
-      if (statusFilter !== 'all' && row.status !== statusFilter) return false;
-      if (!term) return true;
-      const haystack = [
-        row.reference ?? '',
-        row.booking?.reference ?? '',
-        row.booking?.customer_name ?? '',
-        row.booking?.customer_phone ?? '',
-        row.membership?.member_code ?? '',
-        row.membership?.customer?.name ?? '',
-        row.method,
-      ];
-      return haystack.some((value) => value.toLowerCase().includes(term));
-    });
-  }, [allRows, statusFilter, search]);
-
-  const pending = allRows.filter((row) => row.status === 'pending_verification');
-  const pendingTotal = pending.reduce((sum, row) => sum + row.amount_paise, 0);
+  const filtered = paymentsQuery.data?.rows ?? [];
+  const count = paymentsQuery.data?.count ?? 0;
 
   const openReview = (payment: PaymentRow, action: ReviewAction) => {
     setReviewing({ payment, action });
     setNotes(payment.notes ?? '');
     setError(null);
+    setCheckedReceipt(false);
   };
 
+  useEffect(() => {
+    if (!reviewId || !paymentsQuery.data) return;
+    const payment = paymentsQuery.data.rows.find((row) => row.id === reviewId && row.status === 'pending_verification');
+    if (payment) openReview(payment, 'verify');
+    else toast.info('That payment is no longer in this verification queue.');
+    const next = new URLSearchParams(params);
+    next.delete('review');
+    setParams(next, { replace: true });
+  }, [params, paymentsQuery.data, reviewId, setParams]);
+
   const submitReview = async () => {
-    if (!reviewing) return;
+    if (!reviewing || (reviewing.action === 'verify' && !checkedReceipt)) return;
     setBusy(true);
     setError(null);
     try {
@@ -106,6 +108,7 @@ export function PaymentsPage() {
       toast.success(`Payment ${past[reviewing.action]}.`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-collections'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-bookings'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-booking-detail'] }),
@@ -118,23 +121,39 @@ export function PaymentsPage() {
     }
   };
 
-  const exportCsv = () => {
-    downloadCsv(
-      `payments-${todayIst()}.csv`,
-      ['Date (IST)', 'Status', 'Amount (INR)', 'Method', 'Reference', 'Booking', 'Customer', 'Membership', 'Notes', 'Verified at (IST)'],
-      filtered.map((row) => [
-        formatIstDateTime(row.created_at),
-        row.status,
-        (row.amount_paise / 100).toFixed(2),
-        row.method,
-        row.reference ?? '',
-        row.booking?.reference ?? '',
-        row.booking?.customer_name ?? row.membership?.customer?.name ?? '',
-        row.membership?.member_code ?? '',
-        row.notes ?? '',
-        row.verified_at ? formatIstDateTime(row.verified_at) : '',
-      ]),
-    );
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const batchSize = 500;
+      const rows: PaymentRow[] = [];
+      for (let offset = 0; ; offset += batchSize) {
+        const result = await rpc<{ rows: PaymentRow[]; count: number }>('admin_payment_ledger', {
+          ...queryArgs, p_offset: offset, p_limit: batchSize,
+        });
+        rows.push(...result.rows);
+        if (result.rows.length < batchSize || rows.length >= result.count) break;
+      }
+      downloadCsv(
+        `payments-${todayIst()}.csv`,
+        ['Date (IST)', 'Status', 'Amount (INR)', 'Method', 'Reference', 'Booking', 'Customer', 'Membership', 'Notes', 'Verified at (IST)'],
+        rows.map((row) => [
+          formatIstDateTime(row.created_at),
+          row.status,
+          (row.amount_paise / 100).toFixed(2),
+          row.method,
+          row.reference ?? '',
+          row.booking?.reference ?? '',
+          row.booking?.customer_name ?? row.membership?.customer?.name ?? '',
+          row.membership?.member_code ?? '',
+          row.notes ?? '',
+          row.verified_at ? formatIstDateTime(row.verified_at) : '',
+        ]),
+      );
+    } catch (error) {
+      toast.error(friendlyError(error, 'Could not export payments.'));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const actionTitle: Record<ReviewAction, string> = {
@@ -147,32 +166,48 @@ export function PaymentsPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Payments"
-        description="All customer payments, membership payments and manual collections. Customer-submitted UPI references are never verified automatically — check your UPI app before verifying."
+        description="Verify incoming payments, reconcile today’s takings, or find a past transaction."
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => void paymentsQuery.refetch()} disabled={paymentsQuery.isFetching}>
-              <RefreshCw className={`h-4 w-4 ${paymentsQuery.isFetching ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filtered.length}>
+            <Button variant="outline" size="sm" onClick={() => void exportCsv()} disabled={!count || exporting}>
               <Download className="h-4 w-4" /> Export CSV
             </Button>
           </>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Awaiting verification" value={pending.length} icon={<Loader2 className="h-4 w-4" />} tone="amber" />
-        <StatCard label="Pending amount" value={formatPaise(pendingTotal)} icon={<Search className="h-4 w-4" />} tone="amber" />
-        <StatCard label="Records loaded" value={allRows.length} icon={<Check className="h-4 w-4" />} tone="emerald" />
-      </div>
+      <Tabs value={view} onValueChange={(value) => {
+        setPage(0);
+        setParams(value === 'review' ? {} : { view: value });
+      }}>
+        <TabsList aria-label="Payment views">
+          <TabsTrigger value="review">To verify</TabsTrigger>
+          <TabsTrigger value="today">Today’s collections</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-      <div className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      {view === 'today' && (
+        <section aria-label="Verified collections" className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-y py-3">
+          {collections.isError ? <ErrorBlock message={friendlyError(collections.error)} onRetry={() => void collections.refetch()} /> : (
+            <>
+              <p className="text-sm">Verified total <strong className="ml-2 text-lg">{collections.data ? formatPaise(collections.data.total_paise) : '—'}</strong></p>
+              {collections.data?.methods.map((entry) => <p className="text-sm capitalize text-muted-foreground" key={entry.method}>
+                {entry.method} <strong className="ml-1 font-medium text-foreground">{formatPaise(entry.amount_paise)}</strong>
+              </p>)}
+            </>
+          )}
+        </section>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search reference, booking, customer or member code…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-9" aria-label="Search payments" placeholder="Search customer, reference or member code" value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="sm:w-52">
+        {view === 'history' && <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPage(0); }}>
+          <SelectTrigger className="sm:w-52" aria-label="Payment status">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -182,7 +217,9 @@ export function PaymentsPage() {
             <SelectItem value="refunded">Refunded</SelectItem>
             <SelectItem value="all">All payments</SelectItem>
           </SelectContent>
-        </Select>
+        </Select>}
+        {view === 'history' && <Input className="sm:w-auto" aria-label="Transaction date (IST)" type="date" value={date}
+          onChange={(event) => { setDate(event.target.value); setPage(0); }} />}
       </div>
 
       {paymentsQuery.isLoading && <LoadingBlock label="Loading payments…" />}
@@ -190,8 +227,7 @@ export function PaymentsPage() {
 
       {paymentsQuery.data && (filtered.length === 0 ? (
         <EmptyBlock
-          title={statusFilter === 'pending_verification' ? 'No payments awaiting verification' : 'No payments found'}
-          description="Payments recorded at the desk and membership payments also appear here under the other status tabs."
+          title={view === 'review' && !term ? 'No payments awaiting verification' : 'No matching payments'}
         />
       ) : (
         <div className="surface overflow-hidden">
@@ -200,7 +236,7 @@ export function PaymentsPage() {
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>For</TableHead>
-                <TableHead>Amount</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
                 <TableHead>Method / reference</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -209,7 +245,7 @@ export function PaymentsPage() {
             <TableBody>
               {filtered.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatIstDateTime(row.created_at)}</TableCell>
+                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatIstDateTime(view === 'today' ? row.verified_at ?? row.created_at : row.created_at)}</TableCell>
                   <TableCell>
                     {row.booking ? (
                       <>
@@ -225,23 +261,23 @@ export function PaymentsPage() {
                       <p className="text-muted-foreground">Other payment</p>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap font-medium">{formatPaise(row.amount_paise)}</TableCell>
+                   <TableCell className="whitespace-nowrap text-right font-medium">{formatPaise(row.amount_paise)}</TableCell>
                   <TableCell>
                     <p className="text-xs font-semibold uppercase">{row.method}</p>
                     {row.reference && <p className="font-mono text-xs text-muted-foreground">{row.reference}</p>}
                     {row.notes && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-muted-foreground" title={row.notes}>{row.notes}</p>}
                   </TableCell>
                   <TableCell>
-                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${STATUS_TONE[row.status]}`}>
-                      {row.status.replace(/_/g, ' ')}
-                    </span>
+                     <Badge variant="outline" className={`font-medium ${STATUS_TONE[row.status]}`}>
+                       {row.status === 'pending_verification' ? 'To verify' : row.status}
+                     </Badge>
                     {row.verified_at && <p className="mt-1 text-[10px] text-muted-foreground">{formatIstDateTime(row.verified_at)}</p>}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-1">
                       {row.status === 'pending_verification' && (
                         <>
-                          <Button size="sm" variant="success" onClick={() => openReview(row, 'verify')}>
+                          <Button size="sm" onClick={() => openReview(row, 'verify')}>
                             <Check className="h-3.5 w-3.5" /> Verify
                           </Button>
                           <Button size="sm" variant="ghost" className="text-rose-300" onClick={() => openReview(row, 'reject')}>
@@ -262,10 +298,18 @@ export function PaymentsPage() {
           </Table>
         </div>
       ))}
-      <p className="text-xs text-muted-foreground">Showing {filtered.length} payment{filtered.length === 1 ? '' : 's'}.</p>
+      {paymentsQuery.data && count > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <p>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, count)} of {count} payments</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+            <Button size="sm" variant="outline" disabled={(page + 1) * PAGE_SIZE >= count} onClick={() => setPage(page + 1)}>Next</Button>
+          </div>
+        </div>
+      )}
 
-      <Dialog open={Boolean(reviewing)} onOpenChange={(open) => !open && setReviewing(null)}>
-        <DialogContent>
+      <Dialog open={Boolean(reviewing)} onOpenChange={(open) => { if (!open && !busy) setReviewing(null); }}>
+        <DialogContent className="admin-workspace">
           <DialogHeader>
             <DialogTitle>{reviewing ? actionTitle[reviewing.action] : ''}</DialogTitle>
             <DialogDescription>
@@ -278,11 +322,11 @@ export function PaymentsPage() {
               )}
             </DialogDescription>
           </DialogHeader>
-          {reviewing?.action === 'verify' && (
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-amber-100">
-              Confirm you have checked the payment in your UPI/bank app for the exact amount and reference before verifying.
-            </div>
-          )}
+          {reviewing?.action === 'verify' && <div className="flex items-center gap-2">
+            <Checkbox id="receipt-checked" checked={checkedReceipt} onCheckedChange={(value) => setCheckedReceipt(value === true)} />
+            <Label htmlFor="receipt-checked">I matched the amount and reference in the payment app.</Label>
+          </div>}
+          {reviewing?.action === 'refund' && <p className="text-sm text-muted-foreground">Return the money before marking it refunded. This action only updates the ledger.</p>}
           <div className="space-y-2">
             <Label htmlFor="rev-notes">Notes (optional)</Label>
             <Textarea id="rev-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -293,14 +337,14 @@ export function PaymentsPage() {
             </div>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setReviewing(null)}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setReviewing(null)}>
               Cancel
             </Button>
             <Button
               type="button"
-              variant={reviewing?.action === 'verify' ? 'success' : reviewing?.action === 'reject' ? 'destructive' : 'default'}
+              variant={reviewing?.action === 'reject' ? 'destructive' : 'default'}
               onClick={() => void submitReview()}
-              disabled={busy}
+              disabled={busy || (reviewing?.action === 'verify' && !checkedReceipt)}
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {reviewing ? actionTitle[reviewing.action] : 'Confirm'}

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -193,12 +194,13 @@ export function BookingSuccessPage() {
   return (
     <>
       <PageHero
-        eyebrow="Booking"
-        title={booking ? 'You’re booked in!' : 'Find your booking'}
+        title={booking?.status === 'pending' ? 'Booking request received' : booking ? 'Booking details' : 'Find your booking'}
         subtitle={
-          booking
-            ? 'Your slot is reserved against real equipment. Keep your booking reference handy — our team will confirm it shortly.'
-            : 'Enter your booking reference and the mobile number you used to book to view or manage your reservation.'
+          booking?.status === 'pending'
+            ? 'Your slot is on hold while staff confirm the booking. Keep your reference for check-in.'
+            : booking
+              ? undefined
+              : 'Enter your booking reference and the mobile number you used to book.'
         }
       />
 
@@ -249,13 +251,11 @@ export function BookingSuccessPage() {
             )}
 
             {error && (
-              <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
-                <div>
-                  <p className="font-medium">Could not load booking</p>
-                  <p className="mt-0.5 text-rose-100/80">{error}</p>
-                </div>
-              </div>
+              <Alert variant="destructive">
+                <AlertTriangle aria-hidden="true" />
+                <AlertTitle>Could not load booking</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             )}
 
             {!booking && !loading && !error && (
@@ -273,20 +273,21 @@ export function BookingSuccessPage() {
 
             {booking && (
               <>
-                <div className="surface overflow-hidden">
-                  <div className="flex flex-col gap-4 border-b border-white/[0.06] bg-gradient-to-r from-violet-600/15 to-cyan-500/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                <Card className="overflow-hidden">
+                  <div className="flex flex-col gap-4 border-b bg-accent p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                     <div>
                       <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Booking reference</p>
                       <div className="mt-1 flex items-center gap-2">
-                        <p className="font-display text-2xl font-bold tracking-wider text-foreground">{booking.reference}</p>
-                        <button
+                        <p className="text-2xl font-semibold tabular-nums text-primary">{booking.reference}</p>
+                        <Button
                           type="button"
                           onClick={() => copyText(booking.reference, 'Reference')}
-                          className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                          size="icon"
+                          variant="ghost"
                           aria-label="Copy booking reference"
                         >
                           <Copy className="h-4 w-4" />
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -389,7 +390,7 @@ export function BookingSuccessPage() {
                       <Link to="/booking">Book another slot</Link>
                     </Button>
                   </div>
-                </div>
+                </Card>
 
                 {/* Payment instructions */}
                 {booking.membership_deducted ? (

@@ -71,7 +71,7 @@ Use this checklist whenever the hub changes hands, the technical maintainer chan
 ## 5. Final verification before sign-off
 
 - [ ] `npm run typecheck`, `npm test`, `npm run test:db` and `npm run test:e2e` pass in the handed-over repo (or latest CI run is green).
-- [ ] Live production URL loads `/`, `/zones`, `/membership`, `/events`, `/gallery`, `/contact`, `/privacy`, `/terms` with correct data.
+- [ ] Live production URL loads `/`, `/zones`, `/membership`, `/booking`, `/contact`, `/privacy`, `/terms` with correct data.
 - [ ] `GET /api/health` returns OK.
 - [ ] New owner can sign in at `/admin/login`, see Dashboard data and run **Run expiry check**.
 - [ ] Staff test account can operate but cannot access owner-only pages/nav items.

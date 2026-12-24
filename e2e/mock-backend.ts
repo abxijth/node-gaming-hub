@@ -8,15 +8,13 @@ import type { Page, Route } from '@playwright/test';
  */
 
 export const ZONE_IDS = {
-  pc: '11111111-1111-4111-8111-111111111101',
   console: '11111111-1111-4111-8111-111111111102',
-  vr: '11111111-1111-4111-8111-111111111103',
+  sim: '11111111-1111-4111-8111-111111111104',
 } as const;
 
 export const DURATION_IDS = {
-  pc60: '22222222-2222-4222-8222-222222222101',
   console60: '22222222-2222-4222-8222-222222222102',
-  vr20: '22222222-2222-4222-8222-222222222103',
+  sim20: '22222222-2222-4222-8222-222222222104',
 } as const;
 
 export const PLAN_IDS = {
@@ -51,19 +49,6 @@ const SETTINGS: Record<string, unknown> = {
 };
 
 const SITE_CONTENT: Record<string, unknown> = {
-  hero: {
-    eyebrow: 'PC • Console • VR',
-    title_line1: 'Enter the',
-    title_line2: 'Node.',
-    subtitle:
-      "Your squad's home ground for high-refresh PC gaming, console couch battles and VR sessions. Lock in a slot, bring your friends and play until midnight.",
-    primary_cta: 'Book a slot',
-    secondary_cta: 'Explore memberships',
-    highlights: ['PC Arena', 'Console Lounge', 'VR Zone', 'Tournaments'],
-  },
-  footer: {
-    note: 'PC gaming, console lounge and VR sessions under one roof.',
-  },
   privacy_policy: {
     updated_on: '2026-01-01',
     sections: [
@@ -94,67 +79,40 @@ const SITE_CONTENT: Record<string, unknown> = {
 
 const ZONES = [
   {
-    id: ZONE_IDS.pc,
-    slug: 'pc-arena',
-    name: 'PC Arena',
-    tagline: 'High-refresh rigs for shooters, battle royale and esports.',
-    description:
-      'Squad up on dedicated gaming PCs built for competitive play. Each player gets their own rig, so bring the whole squad.',
-    equipment: 'Gaming PCs with high-refresh monitors, mechanical keyboards, gaming mice and headsets.',
-    features: ['High-refresh displays', 'Gaming peripherals', 'Squad seating', 'Popular for esports'],
+    id: ZONE_IDS.console,
+    slug: 'console-lounge',
+    name: 'PlayStation',
+    tagline: 'Play a session on one of three setups.',
+    description: 'Each reservation is for a PlayStation setup.',
+    equipment: 'PlayStation console',
+    features: [],
     image_url: null,
     accent: 'violet',
     min_players: 1,
-    max_players: 5,
-    players_per_resource: 1,
+    max_players: 4,
+    players_per_resource: 4,
     sort_order: 1,
     is_active: true,
   },
   {
-    id: ZONE_IDS.console,
-    slug: 'console-lounge',
-    name: 'Console Lounge',
-    tagline: 'Couch battles for 2–4 players on the big screen.',
-    description:
-      'Grab the couch and settle it on the big screen. One booking covers a console and its seating for your group.',
-    equipment: 'Current-generation consoles with controllers and a large-screen display.',
-    features: ['Big-screen play', 'Up to 4 players per console', 'Couch seating', 'Great for groups'],
+    id: ZONE_IDS.sim,
+    slug: 'sim-racing',
+    name: 'Sim racing',
+    tagline: 'Book time at the racing rig.',
+    description: 'One driver uses the sim racing setup per session.',
+    equipment: 'Sim racing rig',
+    features: [],
     image_url: null,
-    accent: 'cyan',
-    min_players: 2,
-    max_players: 4,
-    players_per_resource: 4,
-    sort_order: 2,
-    is_active: true,
-  },
-  {
-    id: ZONE_IDS.vr,
-    slug: 'vr-zone',
-    name: 'VR Zone',
-    tagline: 'Step inside the game with an immersive VR session.',
-    description: 'Short, intense VR sessions on dedicated headsets. A perfect add-on to your visit or a first taste of VR.',
-    equipment: 'Dedicated VR headsets with tracked controllers and a clear play area.',
-    features: ['Immersive VR', 'Staff-assisted setup', 'Short sessions', 'Great for first-timers'],
-    image_url: null,
-    accent: 'magenta',
+    accent: 'violet',
     min_players: 1,
     max_players: 1,
     players_per_resource: 1,
-    sort_order: 3,
+    sort_order: 2,
     is_active: true,
   },
 ];
 
 const DURATIONS = [
-  {
-    id: DURATION_IDS.pc60,
-    zone_id: ZONE_IDS.pc,
-    minutes: 60,
-    price_paise: 10000,
-    label: '1 hour',
-    is_active: true,
-    sort_order: 1,
-  },
   {
     id: DURATION_IDS.console60,
     zone_id: ZONE_IDS.console,
@@ -165,8 +123,8 @@ const DURATIONS = [
     sort_order: 1,
   },
   {
-    id: DURATION_IDS.vr20,
-    zone_id: ZONE_IDS.vr,
+    id: DURATION_IDS.sim20,
+    zone_id: ZONE_IDS.sim,
     minutes: 20,
     price_paise: 25000,
     label: '20 minutes',
@@ -176,15 +134,10 @@ const DURATIONS = [
 ];
 
 const RESOURCES = [
-  { id: 'r-pc1', zone_id: ZONE_IDS.pc, code: 'PC-01', name: 'PC Rig 01', is_active: true, sort_order: 1 },
-  { id: 'r-pc2', zone_id: ZONE_IDS.pc, code: 'PC-02', name: 'PC Rig 02', is_active: true, sort_order: 2 },
-  { id: 'r-pc3', zone_id: ZONE_IDS.pc, code: 'PC-03', name: 'PC Rig 03', is_active: true, sort_order: 3 },
-  { id: 'r-pc4', zone_id: ZONE_IDS.pc, code: 'PC-04', name: 'PC Rig 04', is_active: true, sort_order: 4 },
-  { id: 'r-pc5', zone_id: ZONE_IDS.pc, code: 'PC-05', name: 'PC Rig 05', is_active: true, sort_order: 5 },
-  { id: 'r-con1', zone_id: ZONE_IDS.console, code: 'CONSOLE-01', name: 'Console 01', is_active: true, sort_order: 1 },
-  { id: 'r-con2', zone_id: ZONE_IDS.console, code: 'CONSOLE-02', name: 'Console 02', is_active: true, sort_order: 2 },
-  { id: 'r-vr1', zone_id: ZONE_IDS.vr, code: 'VR-01', name: 'VR Headset 01', is_active: true, sort_order: 1 },
-  { id: 'r-vr2', zone_id: ZONE_IDS.vr, code: 'VR-02', name: 'VR Headset 02', is_active: true, sort_order: 2 },
+  { id: 'r-con1', zone_id: ZONE_IDS.console, code: 'CONSOLE-01', name: 'PlayStation 1', is_active: true, sort_order: 1 },
+  { id: 'r-con2', zone_id: ZONE_IDS.console, code: 'CONSOLE-02', name: 'PlayStation 2', is_active: true, sort_order: 2 },
+  { id: 'r-con3', zone_id: ZONE_IDS.console, code: 'CONSOLE-03', name: 'PlayStation 3', is_active: true, sort_order: 3 },
+  { id: 'r-sim1', zone_id: ZONE_IDS.sim, code: 'SIM-01', name: 'Sim racing rig', is_active: true, sort_order: 1 },
 ];
 
 const PLANS = [
@@ -367,13 +320,13 @@ const DEMO_BOOKING = {
   customer_phone: '9876543210',
   customer_email: 'asha@example.com',
   players: 2,
-  unit_count: 2,
+  unit_count: 1,
   starts_at: new Date(now + 45 * 60 * 1000).toISOString(),
   ends_at: new Date(now + 105 * 60 * 1000).toISOString(),
-  subtotal_paise: 20000,
+  subtotal_paise: 15000,
   discount_paise: 0,
-  total_paise: 20000,
-  amount_paid_paise: 20000,
+  total_paise: 15000,
+  amount_paid_paise: 15000,
   balance_paise: 0,
   payment_method: 'pay_at_venue',
   payment_status: 'paid',
@@ -389,16 +342,15 @@ const DEMO_BOOKING = {
   completed_at: null,
   cancelled_at: null,
   created_at: new Date(now - 60 * 60 * 1000).toISOString(),
-  zone: { id: ZONE_IDS.pc, name: 'PC Arena', slug: 'pc-arena', accent: 'violet' },
-  duration: { id: DURATION_IDS.pc60, minutes: 60, label: '1 hour' },
+  zone: { id: ZONE_IDS.console, name: 'PlayStation', slug: 'console-lounge', accent: 'violet' },
+  duration: { id: DURATION_IDS.console60, minutes: 60, label: '1 hour' },
   resources: [
-    { id: 'r-pc1', code: 'PC-01', name: 'PC Rig 01' },
-    { id: 'r-pc2', code: 'PC-02', name: 'PC Rig 02' },
+    { id: 'r-con1', code: 'CONSOLE-01', name: 'PlayStation 1' },
   ],
   payments: [
     {
       id: 'pay-demo-1',
-      amount_paise: 20000,
+      amount_paise: 15000,
       method: 'cash',
       reference: null,
       status: 'verified',
@@ -408,8 +360,7 @@ const DEMO_BOOKING = {
     },
   ],
   booking_resources: [
-    { resource: { id: 'r-pc1', code: 'PC-01', name: 'PC Rig 01' }, is_active: true },
-    { resource: { id: 'r-pc2', code: 'PC-02', name: 'PC Rig 02' }, is_active: true },
+    { resource: { id: 'r-con1', code: 'CONSOLE-01', name: 'PlayStation 1' }, is_active: true },
   ],
   booking_status_history: [
     {
@@ -427,6 +378,15 @@ const DEMO_BOOKING = {
       created_at: new Date(now - 40 * 60 * 1000).toISOString(),
     },
   ],
+};
+
+type MockBooking = Omit<typeof DEMO_BOOKING, 'customer_email' | 'customer_notes' | 'expires_at' | 'checked_in_at' | 'completed_at' | 'cancelled_at'> & {
+  customer_email: string | null;
+  customer_notes: string | null;
+  expires_at: string | null;
+  checked_in_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
 };
 
 const DEMO_PENDING_PAYMENT = {
@@ -502,7 +462,6 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       updated_at: new Date(now - 2 * 864e5).toISOString(),
     },
   ],
-  contact_messages: [],
   membership_enquiries: [],
   event_registrations: [],
   closures: [],
@@ -528,6 +487,8 @@ interface BookingRequestBody {
 export interface MockOptions {
   /** Fail the next booking creation with this API error code/status. */
   bookingFailure?: { status: number; code: string; message: string } | null;
+  initialOnlineBooking?: Omit<MockBooking, 'booking_resources' | 'booking_status_history'>;
+  initialContactMessages?: Record<string, unknown>[];
 }
 
 export interface MockState {
@@ -607,13 +568,61 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
     bookingRequests: [],
     createdBooking: null,
   };
+  const visitBookings: MockBooking[] = [
+    structuredClone(DEMO_BOOKING),
+    {
+      ...structuredClone(DEMO_BOOKING),
+      id: 'walk-in-demo', reference: 'NGH-DESK01', status: 'checked_in', source: 'walk_in',
+      customer_name: 'Meera Shah', starts_at: new Date(now - 20 * 60_000).toISOString(),
+      ends_at: new Date(now + 40 * 60_000).toISOString(),
+      resources: [RESOURCES[1]], booking_resources: [{ resource: RESOURCES[1], is_active: true }],
+    },
+  ];
+  if (options.initialOnlineBooking) {
+    const booking = options.initialOnlineBooking;
+    const restored = {
+      ...booking,
+      booking_resources: booking.resources.map((resource) => ({ resource, is_active: true })),
+      booking_status_history: [],
+    };
+    visitBookings.push(restored);
+    state.createdBooking = restored;
+  }
+  const deskPayments = [structuredClone(DEMO_PENDING_PAYMENT), structuredClone(DEMO_VERIFIED_PAYMENT)];
+  const contactMessages = structuredClone(options.initialContactMessages ?? []);
+  const checkoutBookings = new Map<string, (typeof visitBookings)[number]>();
+  const onlineBookingsByKey = new Map<string, MockBooking>();
+
+  function expireHolds() {
+    for (const booking of visitBookings) {
+      if (booking.status === 'pending' && booking.expires_at && Date.parse(booking.expires_at) < Date.now()) {
+        booking.status = 'expired';
+        booking.booking_resources.forEach((entry) => { entry.is_active = false; });
+      }
+    }
+  }
+
+  function availableResources(zoneId: string, startsAt: string, endsAt: string) {
+    expireHolds();
+    return RESOURCES.filter((resource) => resource.zone_id === zoneId && !visitBookings.some((booking) =>
+      ['pending', 'confirmed', 'checked_in'].includes(booking.status) &&
+      booking.starts_at < endsAt && booking.ends_at > startsAt &&
+      booking.booking_resources.some((entry) => entry.is_active && entry.resource.id === resource.id)));
+  }
+
+  function findOnlineBooking(reference: unknown, phone: unknown) {
+    expireHolds();
+    return visitBookings.find((booking) => booking.source === 'online' &&
+      booking.reference === String(reference).trim().toUpperCase() &&
+      booking.customer_phone === normalisePhone(phone));
+  }
 
   // Supabase REST (tables + RPCs).
   await page.route(/\/rest\/v1\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
-    let body: unknown = null;
+    let body: Record<string, unknown> | null = null;
     try {
       body = request.postDataJSON();
     } catch {
@@ -626,12 +635,140 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
         await json(route, 200, { expired_bookings: 0, expired_memberships: 0 });
         return;
       }
+      const args = (body ?? {}) as Record<string, unknown>;
+      if (fn === 'admin_reception_snapshot') {
+        expireHolds();
+        await json(route, 200, {
+          venue_open: true,
+          stations: RESOURCES.map((resource) => ({
+            ...resource, experience: ZONES.find((zone) => zone.id === resource.zone_id)?.name, closure: null,
+          })),
+          bookings: visitBookings.filter((entry) => ['pending', 'confirmed', 'checked_in'].includes(entry.status)).map((entry) => ({
+            ...entry, experience: entry.zone.name, station_ids: entry.booking_resources
+              .filter((assignment) => assignment.is_active).map((assignment) => assignment.resource.id),
+          })),
+          pending_payments: deskPayments.filter((entry) => entry.status === 'pending_verification').length,
+          payment_queue: deskPayments.filter((entry) => entry.status === 'pending_verification')
+            .map((entry) => ({ ...entry, customer_name: entry.booking.customer_name })),
+        });
+        return;
+      }
+      if (fn === 'admin_daily_collections') {
+        const verified = deskPayments.filter((entry) => entry.status === 'verified');
+        const total = verified.reduce((sum, entry) => sum + entry.amount_paise, 0);
+        await json(route, 200, { total_paise: total, count: verified.length, methods: verified.length ?
+          [{ method: 'cash', amount_paise: total, payment_count: verified.length }] : [] });
+        return;
+      }
+      if (fn === 'admin_payment_ledger') {
+        const search = String(args.p_search ?? '').toLowerCase();
+        const rows = deskPayments.filter((row) =>
+          (args.p_view === 'review' ? row.status === 'pending_verification' :
+            args.p_view === 'today' ? row.status === 'verified' : !args.p_status || args.p_status === row.status) &&
+          [row.booking.customer_name, row.booking.reference, row.reference, row.method].some((value) =>
+            value?.toLowerCase().includes(search)));
+        const offset = Number(args.p_offset ?? 0);
+        await json(route, 200, { count: rows.length, rows: rows.slice(offset, offset + Number(args.p_limit ?? 50)) });
+        return;
+      }
+      if (fn === 'admin_review_payment') {
+        const payment = deskPayments.find((entry) => entry.id === args.p_payment_id);
+        if (payment) {
+          payment.status = args.p_action === 'verify' ? 'verified' : args.p_action === 'reject' ? 'rejected' : 'refunded';
+          if (args.p_action === 'verify') payment.verified_at = new Date().toISOString();
+          const booking = visitBookings.find((entry) => entry.id === payment.booking_id && entry.reference === payment.booking.reference);
+          if (booking) {
+            booking.payments = deskPayments.filter((entry) => entry.booking_id === booking.id);
+            booking.amount_paid_paise = booking.payments.filter((entry) => entry.status === 'verified')
+              .reduce((total, entry) => total + entry.amount_paise, 0);
+            booking.balance_paise = Math.max(0, booking.total_paise - booking.amount_paid_paise);
+            booking.payment_status = booking.balance_paise === 0 ? 'paid' : payment.status === 'refunded' ? 'refunded' : 'unpaid';
+          }
+        }
+        await json(route, 200, payment ?? {});
+        return;
+      }
+      if (fn === 'admin_quote_walk_in') {
+        const duration = DURATIONS.find((item) => item.id === args.p_duration_id)!;
+        await json(route, 200, {
+          unit_count: 1, available_stations: RESOURCES.filter((entry) => entry.zone_id === args.p_zone_id).length,
+          due_paise: args.p_membership_code ? 0 : duration.price_paise,
+          discount_paise: 0, membership_minutes: args.p_membership_code ? duration.minutes : 0,
+          ends_at: new Date(Date.parse(String(args.p_starts_at)) + duration.minutes * 60_000).toISOString(),
+        });
+        return;
+      }
+      if (fn === 'admin_search_bookings') {
+        const search = String(args.p_search ?? '').toLowerCase();
+        const rows = visitBookings.filter((entry) =>
+          [entry.reference, entry.customer_name, entry.customer_phone, entry.zone.name]
+            .join(' ').toLowerCase().includes(search));
+        await json(route, 200, filterRows(rows, url.searchParams));
+        return;
+      }
+      if (fn === 'admin_checkout_walk_in') {
+        const key = String(args.p_checkout_key);
+        const existing = checkoutBookings.get(key);
+        if (existing) { await json(route, 200, existing); return; }
+        const payload = args.p_payload as Record<string, unknown>;
+        const zone = ZONES.find((item) => item.id === payload.zone_id)!;
+        const duration = DURATIONS.find((item) => item.id === payload.duration_id)!;
+        const startsAt = String(payload.starts_at);
+        const endsAt = new Date(Date.parse(startsAt) + duration.minutes * 60_000).toISOString();
+        const units = Math.ceil(Number(payload.players) / zone.players_per_resource);
+        const stations = availableResources(zone.id, startsAt, endsAt).slice(0, units);
+        if (stations.length < units) {
+          await json(route, 400, { message: 'SLOT_UNAVAILABLE' });
+          return;
+        }
+        const due = Number(args.p_expected_due_paise);
+        const paid = payload.payment_method === 'pay_at_venue' ? 0 : due;
+        const booking = {
+          ...structuredClone(DEMO_BOOKING),
+          id: key, reference: `NGH-${key.slice(0, 6).toUpperCase()}`, status: args.p_start_now ? 'checked_in' : 'confirmed',
+          source: 'walk_in', customer_name: String(payload.name), customer_phone: String(payload.phone),
+          starts_at: startsAt, ends_at: endsAt, players: Number(payload.players), unit_count: units,
+          zone, duration, resources: stations, booking_resources: stations.map((resource) => ({ resource, is_active: true })),
+          total_paise: duration.price_paise, amount_paid_paise: paid, balance_paise: due - paid,
+          payment_status: due > paid ? 'unpaid' : 'paid',
+          payment_method: payload.membership_code ? 'membership' : String(payload.payment_method),
+        };
+        visitBookings.push(booking);
+        checkoutBookings.set(key, booking);
+        if (paid) deskPayments.push({
+          ...structuredClone(DEMO_VERIFIED_PAYMENT), id: `${key}-payment`, booking_id: key,
+          amount_paise: paid, method: booking.payment_method, verified_at: new Date().toISOString(),
+          reference: String(payload.payment_reference || ''),
+          booking: { reference: booking.reference, customer_name: booking.customer_name },
+        });
+        await json(route, 200, booking);
+        return;
+      }
+      if (fn === 'admin_update_booking_status' || fn === 'admin_check_in_at_reception') {
+        expireHolds();
+        const booking = visitBookings.find((entry) => entry.id === args.p_booking_id);
+        if (booking?.status === 'expired') {
+          await json(route, 400, { message: 'INVALID_TRANSITION' });
+          return;
+        }
+        if (booking) {
+          booking.status = fn === 'admin_check_in_at_reception' ? 'checked_in' : String(args.p_new_status);
+          if (booking.status === 'confirmed') booking.expires_at = null;
+          if (['completed', 'cancelled', 'no_show'].includes(booking.status)) {
+            booking.booking_resources.forEach((entry) => { entry.is_active = false; });
+          }
+        }
+        await json(route, 200, booking ?? {});
+        return;
+      }
       await json(route, 200, {});
       return;
     }
 
     const table = url.pathname.replace('/rest/v1/', '');
-    const rows = TABLES[table] ?? [];
+    if (table === 'bookings') expireHolds();
+    const rows = table === 'bookings' ? visitBookings : table === 'payments' ? deskPayments
+      : table === 'contact_messages' ? contactMessages : TABLES[table] ?? [];
     const filtered = filterRows(rows, url.searchParams);
 
     if (method === 'HEAD') {
@@ -647,11 +784,25 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
     }
 
     if (method === 'GET') {
+      if (request.headers().accept?.includes('application/vnd.pgrst.object+json')) {
+        if (filtered.length === 1) await json(route, 200, filtered[0]);
+        else await json(route, 406, { code: 'PGRST116', message: 'Expected a single row' });
+        return;
+      }
       await json(route, 200, filtered);
       return;
     }
 
-    // Mutations are not exercised by the smoke tests; acknowledge them cleanly.
+    if (table === 'contact_messages' && method === 'PATCH') {
+      const status = body?.status;
+      if (status === 'new' || status === 'read' || status === 'closed') {
+        for (const message of filtered) message.status = status;
+      }
+      await route.fulfill({ status: 204, body: '' });
+      return;
+    }
+
+    // Acknowledge mutations that the mock does not otherwise model.
     await json(route, 201, method === 'DELETE' ? [] : filtered[0] ?? {}, {
       preference: 'return=representation',
     });
@@ -720,11 +871,12 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
       const slots = ['18:00', '19:00', '20:00'].map((time) => {
         const startsAt = istIso(date, time);
         const endsAt = new Date(new Date(startsAt).getTime() + durationMinutes * 60_000).toISOString();
+        const available = availableResources(zone.id, startsAt, endsAt).length;
         return {
           starts_at: startsAt,
           ends_at: endsAt,
-          available: true,
-          units_available: 5,
+          available: available >= units,
+          units_available: available,
           units_required: units,
         };
       });
@@ -773,6 +925,11 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
         });
         return;
       }
+      const existing = payload.idempotency_key && onlineBookingsByKey.get(payload.idempotency_key);
+      if (existing) {
+        await json(route, 201, { booking: existing });
+        return;
+      }
       const zone = ZONES.find((item) => item.id === payload.zone_id) ?? ZONES[0];
       const duration = DURATIONS.find((item) => item.id === payload.duration_id) ?? DURATIONS[0];
       const players = Number(payload.players ?? 1);
@@ -781,10 +938,16 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
       const startsAt = payload.starts_at;
       const endsAt = new Date(new Date(startsAt).getTime() + duration.minutes * 60_000).toISOString();
       const paymentMethod = payload.membership_code?.trim() ? 'membership' : payload.payment_method;
-      const zoneResources = RESOURCES.filter((item) => item.zone_id === zone.id).slice(0, units);
-      const booking = {
-        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
-        reference: 'NGH-E2E123',
+      const zoneResources = availableResources(zone.id, startsAt, endsAt).slice(0, units);
+      if (zoneResources.length < units) {
+        await json(route, 409, { error: { code: 'SLOT_UNAVAILABLE', message: 'That slot is no longer available.' } });
+        return;
+      }
+      const id = crypto.randomUUID();
+      const booking: MockBooking = {
+        ...DEMO_BOOKING,
+        id,
+        reference: state.createdBooking ? `NGH-${id.slice(0, 6).toUpperCase()}` : 'NGH-E2E123',
         status: 'pending',
         source: 'online',
         customer_name: payload.name,
@@ -816,8 +979,12 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
         zone: { id: zone.id, name: zone.name, slug: zone.slug, accent: zone.accent },
         duration: { id: duration.id, minutes: duration.minutes, label: duration.label },
         resources: zoneResources.map((item) => ({ id: item.id, code: item.code, name: item.name })),
+        booking_resources: zoneResources.map((resource) => ({ resource, is_active: true })),
+        booking_status_history: [],
         payments: [],
       };
+      visitBookings.push(booking);
+      if (payload.idempotency_key) onlineBookingsByKey.set(payload.idempotency_key, booking);
       state.createdBooking = booking;
       await json(route, 201, { booking });
       return;
@@ -825,8 +992,8 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
 
     if (url.pathname.startsWith('/api/bookings/') && method === 'GET') {
       const reference = decodeURIComponent(url.pathname.replace('/api/bookings/', ''));
-      const booking = state.createdBooking;
-      if (booking && String(booking.reference).toUpperCase() === reference.toUpperCase()) {
+      const booking = findOnlineBooking(reference, url.searchParams.get('phone'));
+      if (booking) {
         await json(route, 200, { booking });
         return;
       }
@@ -837,24 +1004,47 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
     }
 
     if (url.pathname === '/api/payments/upi-reference' && method === 'POST' && body) {
-      const booking = state.createdBooking;
+      const booking = findOnlineBooking(body.reference, body.phone);
       if (!booking) {
         await json(route, 404, {
           error: { code: 'BOOKING_NOT_FOUND', message: 'We could not find a booking matching those details.' },
         });
         return;
       }
-      const updated = {
-        ...booking,
-        payment_status: 'pending_verification',
+      if (!['pending', 'confirmed'].includes(booking.status) || booking.payment_method !== 'upi'
+          || booking.balance_paise <= 0 || booking.payment_status === 'pending_verification') {
+        await json(route, 400, { error: { code: 'INVALID_PAYMENT', message: 'This booking cannot accept a new payment reference.' } });
+        return;
+      }
+      const payment = {
+        ...DEMO_PENDING_PAYMENT,
+        id: crypto.randomUUID(),
+        booking_id: booking.id,
+        booking: { reference: booking.reference, customer_name: booking.customer_name },
+        reference: String(body.upi_reference),
+        amount_paise: booking.balance_paise,
+        created_at: new Date().toISOString(),
       };
-      state.createdBooking = updated;
-      await json(route, 200, { booking: updated });
+      deskPayments.push(payment);
+      booking.payments.push(payment);
+      booking.payment_status = 'pending_verification';
+      await json(route, 200, { booking });
       return;
     }
 
     if (url.pathname === '/api/contact' && method === 'POST') {
-      await json(route, 201, { ok: true });
+      const message = {
+        id: crypto.randomUUID(),
+        name: body?.name,
+        phone: body?.phone || null,
+        email: body?.email || null,
+        subject: body?.subject || null,
+        message: body?.message,
+        status: 'new',
+        created_at: new Date().toISOString(),
+      };
+      contactMessages.unshift(message);
+      await json(route, 201, { message: { id: message.id, status: message.status } });
       return;
     }
 

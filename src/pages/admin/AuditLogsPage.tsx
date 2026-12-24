@@ -87,7 +87,7 @@ export function AuditLogsPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Audit logs"
+        title="Audit log"
         description="A record of important changes made in the admin console, including configuration edits, staff changes, payments and membership operations."
         actions={
           <>

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock, splitList } from '@/components/admin/ui';
@@ -373,8 +374,8 @@ export function ZonesResourcesPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Zones & resources"
-        description="Manage gaming zones, player limits and the individual stations that get reserved per booking."
+        title="Equipment"
+        description="Manage the experiences and physical stations available to book."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => void zonesQuery.refetch()} disabled={zonesQuery.isFetching}>
@@ -396,70 +397,26 @@ export function ZonesResourcesPage() {
             <EmptyBlock title="No zones yet" description="Create a zone, add session pricing, then add its stations." action={<Button size="sm" onClick={() => setZoneEditorOpen(true)}><Plus className="h-4 w-4" /> New zone</Button>} />
           ) : (
             <>
-              <div className="surface overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Zone</TableHead>
-                      <TableHead>Players</TableHead>
-                      <TableHead>Per station</TableHead>
-                      <TableHead>Stations</TableHead>
-                      <TableHead>Website</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {zones.map((zone) => (
-                      <TableRow
-                        key={zone.id}
-                        className={cn(zone.id === selectedZoneId && 'bg-primary/[0.06]')}
-                      >
-                        <TableCell>
-                          <p className="font-medium">{zone.name}</p>
-                          <p className="text-xs text-muted-foreground">/{zone.slug} · {zone.accent}</p>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">{zone.min_players}–{zone.max_players}</TableCell>
-                        <TableCell className="text-sm">{zone.players_per_resource} player{zone.players_per_resource > 1 ? 's' : ''}</TableCell>
-                        <TableCell className="text-sm">{resources.filter((r) => r.zone_id === zone.id && r.is_active).length} active</TableCell>
-                        <TableCell>
-                          <Switch checked={zone.is_active} onCheckedChange={() => void toggleZoneActive(zone)} aria-label={`Toggle ${zone.name}`} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button size="sm" variant="ghost" onClick={() => setSelectedZoneId(zone.id)}>
-                            Manage stations
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => { setEditingZone(zone); setZoneEditorOpen(true); }}>
-                            <Pencil className="h-3.5 w-3.5" /> Edit
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <Tabs value={selectedZoneId} onValueChange={setSelectedZoneId}>
+                <TabsList aria-label="Experiences">
+                  {zones.map((zone) => <TabsTrigger key={zone.id} value={zone.id}>{zone.name}</TabsTrigger>)}
+                </TabsList>
+              </Tabs>
 
               {selectedZone && (
-                <div className="surface overflow-hidden">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] p-4">
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
                     <div>
-                      <h2 className="font-semibold">{selectedZone.name} stations</h2>
+                      <h2 className="text-base font-semibold">{selectedZone.name}</h2>
                       <p className="text-xs text-muted-foreground">
-                        Bookings reserve units by station code. Deactivate a station to stop new bookings without deleting history.
+                        {zoneResources.filter((resource) => resource.is_active).length} active · {selectedZone.players_per_resource} per station
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Select value={selectedZoneId} onValueChange={setSelectedZoneId}>
-                        <SelectTrigger className="h-9 w-44 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {zones.map((zone) => (
-                            <SelectItem key={zone.id} value={zone.id}>
-                              {zone.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Label className="flex items-center gap-2">
+                        Bookable <Switch checked={selectedZone.is_active} onCheckedChange={() => void toggleZoneActive(selectedZone)} />
+                      </Label>
+                      <Button size="sm" variant="outline" onClick={() => { setEditingZone(selectedZone); setZoneEditorOpen(true); }}>Edit experience</Button>
                       <Button size="sm" onClick={() => { setEditingResource(null); setResourceEditorOpen(true); }}>
                         <Plus className="h-4 w-4" /> Add station
                       </Button>
@@ -468,7 +425,7 @@ export function ZonesResourcesPage() {
                   {zoneResources.length === 0 ? (
                     <p className="p-5 text-sm text-muted-foreground">No stations in this zone yet. Add stations so customers can book it.</p>
                   ) : (
-                    <Table>
+                    <div className="surface overflow-hidden"><Table>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Code</TableHead>
@@ -502,9 +459,9 @@ export function ZonesResourcesPage() {
                           </TableRow>
                         ))}
                       </TableBody>
-                    </Table>
+                    </Table></div>
                   )}
-                </div>
+                </section>
               )}
             </>
           )}

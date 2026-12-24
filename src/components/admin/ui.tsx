@@ -1,6 +1,8 @@
 import { type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -21,13 +23,13 @@ export function AdminPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
+    </header>
   );
 }
 
@@ -47,50 +49,50 @@ export function StatCard({
   const tones: Record<string, string> = {
     default: 'bg-white/[0.04] text-muted-foreground',
     violet: 'bg-primary/15 text-violet-300',
-    cyan: 'bg-secondary/10 text-cyan-300',
+    cyan: 'bg-accent text-primary',
     amber: 'bg-amber-500/10 text-amber-300',
     emerald: 'bg-emerald-500/10 text-emerald-300',
   };
   return (
-    <div className="surface p-4 sm:p-5">
+    <Card className="p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
         {icon && <span className={cn('grid h-8 w-8 place-items-center rounded-lg', tones[tone])}>{icon}</span>}
       </div>
-      <p className="mt-2 font-display text-2xl font-bold tracking-tight">{value}</p>
+      <p className="mt-2 font-display text-4xl font-semibold tabular-nums">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    </Card>
   );
 }
 
 export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
   return (
-    <div className="surface flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
+    <Card role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" /> {label}
-    </div>
+    </Card>
   );
 }
 
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="surface flex flex-col items-start gap-3 border-rose-500/25 p-5 text-sm">
-      <p className="text-rose-200">{message}</p>
+    <Alert variant="destructive" className="space-y-3">
+      <AlertDescription>{message}</AlertDescription>
       {onRetry && (
         <Button size="sm" variant="outline" onClick={onRetry}>
           Try again
         </Button>
       )}
-    </div>
+    </Alert>
   );
 }
 
 export function EmptyBlock({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="surface flex flex-col items-center gap-2 px-6 py-12 text-center">
+    <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-md text-sm text-muted-foreground">{description}</p>}
       {action}
-    </div>
+    </Card>
   );
 }
 

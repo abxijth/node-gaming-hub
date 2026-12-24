@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
@@ -9,7 +9,6 @@ import {
   Eye,
   Loader2,
   MessageCircle,
-  Plus,
   RefreshCw,
   Search,
   UserX,
@@ -20,19 +19,20 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock, paiseToRupees, rupeesToPaise } from '@/components/admin/ui';
 import { BookingStatusBadge, PaymentStatusBadge } from '@/components/StatusBadges';
 import { useSiteData } from '@/hooks/useSiteData';
 import { apiPost } from '@/lib/api';
-import { friendlyError, istInputToIso, rpc, todayIst } from '@/lib/admin';
+import { friendlyError, rpc, todayIst } from '@/lib/admin';
 import { ALLOWED_NEXT_STATUSES, PAYMENT_METHOD_LABELS } from '@/lib/bookingStatus';
 import { downloadCsv } from '@/lib/csv';
 import { getSettingString } from '@/lib/content';
 import { supabase } from '@/lib/supabase';
 import { formatIstDateTime, formatIstRange } from '@/lib/time';
-import type { AvailabilityResponse, Booking, BookingStatus, Payment, Quote, Zone } from '@/lib/types';
+import type { AvailabilityResponse, Booking, BookingStatus, Payment, Quote } from '@/lib/types';
 import { formatDuration, formatPaise } from '@/lib/utils';
 import {
   bookingCancelledMessage,
@@ -92,216 +92,6 @@ function bookingMessage(booking: AdminBookingRow, settings: Record<string, unkno
     return `Hi ${booking.customer_name}, we received your ${getSettingString(settings, 'business_name', 'Node Gaming Hub')} booking ${booking.reference} for ${booking.zone?.name ?? 'a session'} on ${formatIstDateTime(booking.starts_at)}. It is pending confirmation and our team will get back to you shortly.${location ? ` Address: ${location}.` : ''}`;
   }
   return bookingConfirmedMessage(asBooking, settings);
-}
-
-function NewWalkInDialog({
-  open,
-  onOpenChange,
-  zones,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  zones: Zone[];
-}) {
-  const queryClient = useQueryClient();
-  const [zoneId, setZoneId] = useState('');
-  const [durationId, setDurationId] = useState('');
-  const [players, setPlayers] = useState('1');
-  const [startsAtInput, setStartsAtInput] = useState(() => `${todayIst()}T${new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(11, 16)}`);
-  const [name, setName] = useState('Walk-in');
-  const [phone, setPhone] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('pay_at_venue');
-  const [amountCollected, setAmountCollected] = useState('');
-  const [paymentReference, setPaymentReference] = useState('');
-  const [membershipCode, setMembershipCode] = useState('');
-  const [notes, setNotes] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const zone = zones.find((z) => z.id === zoneId) ?? null;
-  const durations = zone?.durations ?? [];
-
-  useEffect(() => {
-    if (!open) return;
-    if (!zoneId && zones.length) {
-      setZoneId(zones[0].id);
-      setDurationId(zones[0].durations?.[0]?.id ?? '');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, zones]);
-
-  useEffect(() => {
-    if (!zone) return;
-    if (!durations.some((d) => d.id === durationId)) setDurationId(durations[0]?.id ?? '');
-    const p = Number(players);
-    if (!Number.isFinite(p) || p < zone.min_players) setPlayers(String(zone.min_players));
-    if (p > zone.max_players) setPlayers(String(zone.max_players));
-  }, [zone, durations, durationId, players]);
-
-  const mutation = useMutation({
-    mutationFn: async () => {
-      if (!zone || !durationId) throw new Error('Choose a zone and session length.');
-      if (!startsAtInput) throw new Error('Choose a start time.');
-      const iso = istInputToIso(startsAtInput);
-      const payload: Record<string, unknown> = {
-        source: 'walk_in',
-        allow_unaligned: true,
-        zone_id: zone.id,
-        duration_id: durationId,
-        players: Number(players),
-        starts_at: iso,
-        name: name.trim() || 'Walk-in',
-        phone: phone.trim(),
-        payment_method: paymentMethod,
-        customer_notes: notes.trim(),
-        membership_code: membershipCode.trim(),
-      };
-      const amount = rupeesToPaise(amountCollected);
-      if (amount > 0) {
-        payload.payment_amount_paise = amount;
-        payload.payment_collect_method = paymentMethod === 'pay_at_venue' ? 'cash' : paymentMethod;
-        payload.payment_reference = paymentReference.trim();
-      }
-      return rpc<{ id: string; reference: string; total_paise: number }>('admin_create_booking', { p_payload: payload });
-    },
-    onSuccess: (booking) => {
-      toast.success(`Walk-in created: ${booking.reference}`);
-      void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
-      onOpenChange(false);
-      setName('Walk-in');
-      setPhone('');
-      setAmountCollected('');
-      setPaymentReference('');
-      setMembershipCode('');
-      setNotes('');
-      setError(null);
-    },
-    onError: (err) => setError(friendlyError(err)),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>New walk-in booking</DialogTitle>
-          <DialogDescription>Creates a confirmed booking immediately and allocates equipment.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label>Zone</Label>
-            <Select value={zoneId} onValueChange={setZoneId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select zone" />
-              </SelectTrigger>
-              <SelectContent>
-                {zones.map((z) => (
-                  <SelectItem key={z.id} value={z.id}>
-                    {z.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Session length</Label>
-            <Select value={durationId} onValueChange={setDurationId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select length" />
-              </SelectTrigger>
-              <SelectContent>
-                {durations.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.label || formatDuration(d.minutes)} — {formatPaise(d.price_paise)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wi-start">Start (IST)</Label>
-            <Input id="wi-start" type="datetime-local" value={startsAtInput} onChange={(e) => setStartsAtInput(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wi-players">Players</Label>
-            <Input
-              id="wi-players"
-              type="number"
-              min={zone?.min_players ?? 1}
-              max={zone?.max_players ?? 5}
-              value={players}
-              onChange={(e) => setPlayers(e.target.value)}
-            />
-            {zone && (
-              <p className="text-xs text-muted-foreground">
-                Allowed: {zone.min_players}–{zone.max_players}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wi-name">Customer name</Label>
-            <Input id="wi-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wi-phone">Mobile (optional)</Label>
-            <Input id="wi-phone" inputMode="numeric" placeholder="10-digit mobile" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="wi-member">Membership code (optional)</Label>
-            <Input id="wi-member" placeholder="NGH-XXXXXX" value={membershipCode} onChange={(e) => setMembershipCode(e.target.value.toUpperCase())} />
-          </div>
-          <div className="space-y-2">
-            <Label>Payment method</Label>
-            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pay_at_venue">Pay at venue (unpaid)</SelectItem>
-                <SelectItem value="cash">Cash</SelectItem>
-                <SelectItem value="card">Card</SelectItem>
-                <SelectItem value="upi">UPI (manual)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {!membershipCode.trim() && paymentMethod !== 'pay_at_venue' && (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="wi-amount">Amount collected now (₹)</Label>
-                <Input
-                  id="wi-amount"
-                  inputMode="decimal"
-                  placeholder="Leave blank if paying later"
-                  value={amountCollected}
-                  onChange={(e) => setAmountCollected(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="wi-payref">Payment reference (optional)</Label>
-                <Input id="wi-payref" value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} />
-              </div>
-            </>
-          )}
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="wi-notes">Notes (optional)</Label>
-            <Textarea id="wi-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
-        </div>
-        {error && (
-          <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            {error}
-          </div>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-            {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Create walk-in
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 function RescheduleDialog({
@@ -389,6 +179,8 @@ function RescheduleDialog({
       toast.success('Booking rescheduled.');
       void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-booking-detail', booking?.id] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-calendar'] });
       onOpenChange(false);
     },
     onError: (err) => setError(friendlyError(err)),
@@ -558,6 +350,7 @@ function RecordPaymentDialog({
       void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-booking-detail'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-collections'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
       onClose();
     },
@@ -664,12 +457,14 @@ function BookingDetailDialog({
 
   const statusMutation = useMutation({
     mutationFn: async ({ status, reason }: { status: BookingStatus; reason?: string }) =>
-      rpc('admin_update_booking_status', { p_booking_id: bookingId, p_new_status: status, p_reason: reason ?? null }),
+      status === 'checked_in' ? rpc('admin_check_in_at_reception', { p_booking_id: bookingId })
+        : rpc('admin_update_booking_status', { p_booking_id: bookingId, p_new_status: status, p_reason: reason ?? null }),
     onSuccess: (_, vars) => {
       toast.success(`Booking marked ${vars.status.replace('_', ' ')}.`);
       void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-booking-detail', bookingId] });
       void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-calendar'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-memberships'] });
       setShowCancel(false);
       setCancelReason('');
@@ -684,6 +479,7 @@ function BookingDetailDialog({
       toast.success('Membership removed from booking. Payment is now due at the venue.');
       void queryClient.invalidateQueries({ queryKey: ['admin-booking-detail', bookingId] });
       void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
     },
     onError: (err) => setActionError(friendlyError(err)),
   });
@@ -694,25 +490,27 @@ function BookingDetailDialog({
   const due = booking ? Math.max(booking.total_paise - booking.amount_paid_paise, 0) : 0;
 
   return (
-    <Dialog open={Boolean(bookingId)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl">
+    <Sheet open={Boolean(bookingId)} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="admin-workspace w-full overflow-y-auto sm:max-w-xl">
+        {!booking && <SheetTitle className="sr-only">Booking details</SheetTitle>}
+        {!booking && <SheetDescription className="sr-only">View the session, station assignments and payments.</SheetDescription>}
         {detail.isLoading && <LoadingBlock label="Loading booking…" />}
         {detail.isError && <ErrorBlock message={friendlyError(detail.error)} onRetry={() => void detail.refetch()} />}
         {booking && (
           <>
-            <DialogHeader>
+            <SheetHeader className="border-b pb-4 pr-6 text-left">
               <div className="flex flex-wrap items-center gap-2">
-                <DialogTitle>Booking {booking.reference}</DialogTitle>
+                <SheetTitle>Booking {booking.reference}</SheetTitle>
                 <BookingStatusBadge status={booking.status} />
                 <PaymentStatusBadge status={booking.payment_status} />
               </div>
-              <DialogDescription>
+              <SheetDescription>
                 {booking.source.replace('_', ' ')} · created {formatIstDateTime(booking.created_at)}
-              </DialogDescription>
-            </DialogHeader>
+              </SheetDescription>
+            </SheetHeader>
 
             <div className="space-y-5 text-sm">
-              <div className="grid gap-4 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-2">
+              <div className="grid gap-4 border-b pb-4 sm:grid-cols-2">
                 <div>
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Customer</p>
                   <p className="mt-1 font-medium">{booking.customer_name}</p>
@@ -749,7 +547,7 @@ function BookingDetailDialog({
                 </div>
               )}
 
-              <div className="grid gap-4 rounded-xl border border-white/[0.07] bg-background/40 p-4 sm:grid-cols-2">
+              <div className="grid gap-4 border-y py-4 sm:grid-cols-2">
                 <div className="space-y-1">
                   <div className="flex justify-between gap-3">
                     <span className="text-muted-foreground">Subtotal</span>
@@ -771,7 +569,7 @@ function BookingDetailDialog({
                   </div>
                   <div className="flex justify-between gap-3 font-medium">
                     <span>Due</span>
-                    <span>{booking.membership_deducted ? formatPaise(0) : formatPaise(due)}</span>
+                    <span>{booking.membership_id ? formatPaise(0) : formatPaise(due)}</span>
                   </div>
                 </div>
                 <div className="space-y-1 text-xs text-muted-foreground">
@@ -871,7 +669,7 @@ function BookingDetailDialog({
                       key={status}
                       size="sm"
                       variant={status === 'confirmed' || status === 'checked_in' ? 'default' : 'outline'}
-                      disabled={statusMutation.isPending}
+                      disabled={statusMutation.isPending || (status === 'checked_in' && due > 0 && !booking.membership_id)}
                       onClick={() => statusMutation.mutate({ status })}
                     >
                       {status === 'checked_in' ? <Check className="h-4 w-4" /> : status === 'no_show' ? <UserX className="h-4 w-4" /> : null}
@@ -896,10 +694,13 @@ function BookingDetailDialog({
                     <Button size="sm" variant="outline" onClick={() => onReschedule(booking)}>
                       <CalendarClock className="h-4 w-4" /> Reschedule
                     </Button>
-                    {due > 0 && booking.payment_method !== 'membership' && (
+                    {due > 0 && !booking.membership_id && booking.payment_status !== 'pending_verification' && (
                       <Button size="sm" variant="outline" onClick={() => onRecordPayment(booking)}>
                         <CreditCard className="h-4 w-4" /> Record payment
                       </Button>
+                    )}
+                    {booking.payment_status === 'pending_verification' && (
+                      <Button asChild size="sm" variant="outline"><Link to={`/admin/payments?view=review&q=${encodeURIComponent(booking.reference)}`}>Review payment</Link></Button>
                     )}
                   </>
                 ) : null}
@@ -919,38 +720,41 @@ function BookingDetailDialog({
             </div>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function BookingDialogs({ bookingId, onClose }: { bookingId: string | null; onClose: () => void }) {
+  const [reschedule, setReschedule] = useState<AdminBookingRow | null>(null);
+  const [payment, setPayment] = useState<AdminBookingRow | null>(null);
+
+  return (
+    <>
+      <BookingDetailDialog bookingId={bookingId} onClose={onClose}
+        onReschedule={(booking) => { onClose(); setReschedule(booking); }}
+        onRecordPayment={(booking) => { onClose(); setPayment(booking); }} />
+      <RescheduleDialog booking={reschedule} onOpenChange={(open) => { if (!open) setReschedule(null); }} />
+      <RecordPaymentDialog booking={payment} onClose={() => setPayment(null)} />
+    </>
   );
 }
 
 export function BookingsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const { data: site } = useSiteData();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
+  const term = useDeferredValue(search.trim());
   const [status, setStatus] = useState(searchParams.get('status') ?? 'all');
   const [dateFilter, setDateFilter] = useState(searchParams.get('date') ?? '');
-  const [view, setView] = useState<'upcoming' | 'all'>('upcoming');
+  const [view, setView] = useState<'upcoming' | 'all'>(searchParams.has('date') || searchParams.get('view') === 'all' ? 'all' : 'upcoming');
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [rescheduleBooking, setRescheduleBooking] = useState<AdminBookingRow | null>(null);
-  const [paymentBooking, setPaymentBooking] = useState<AdminBookingRow | null>(null);
-  const [walkInOpen, setWalkInOpen] = useState(searchParams.get('new') === '1');
-
-  useEffect(() => {
-    if (searchParams.get('new') === '1') {
-      setWalkInOpen(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete('new');
-      setSearchParams(next, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const bookingsQuery = useQuery({
-    queryKey: ['admin-bookings', status, dateFilter, view],
+    queryKey: ['admin-bookings', status, dateFilter, view, term],
     queryFn: async () => {
-      let query = supabase
-        .from('bookings')
+      const source = term ? supabase.rpc('admin_search_bookings', { p_search: term }) : supabase.from('bookings');
+      let query = source
         .select(SELECT_COLUMNS)
         .order('starts_at', { ascending: view === 'upcoming' })
         .limit(400);
@@ -969,16 +773,7 @@ export function BookingsPage() {
     },
   });
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const rows = bookingsQuery.data ?? [];
-    if (!term) return rows;
-    return rows.filter((row) =>
-      [row.reference, row.customer_name, row.customer_phone ?? '', row.zone?.name ?? ''].some((value) =>
-        value.toLowerCase().includes(term),
-      ),
-    );
-  }, [bookingsQuery.data, search]);
+  const filtered = bookingsQuery.data ?? [];
 
   const exportCsv = () => {
     downloadCsv(
@@ -1007,7 +802,7 @@ export function BookingsPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Bookings"
-        description="Confirm, check in, reschedule, cancel and take payments for online and walk-in bookings."
+        description="Upcoming sessions and past reservations."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => void bookingsQuery.refetch()} disabled={bookingsQuery.isFetching}>
@@ -1016,18 +811,16 @@ export function BookingsPage() {
             <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filtered.length}>
               <Download className="h-4 w-4" /> Export CSV
             </Button>
-            <Button size="sm" onClick={() => setWalkInOpen(true)}>
-              <Plus className="h-4 w-4" /> New walk-in
-            </Button>
           </>
         }
       />
 
-      <div className="surface flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-9"
+            aria-label="Find a booking"
             placeholder="Search reference, name, phone or zone…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -1170,21 +963,7 @@ export function BookingsPage() {
         </>
       )}
 
-      <BookingDetailDialog
-        bookingId={detailId}
-        onClose={() => setDetailId(null)}
-        onReschedule={(booking) => {
-          setDetailId(null);
-          setRescheduleBooking(booking);
-        }}
-        onRecordPayment={(booking) => {
-          setDetailId(null);
-          setPaymentBooking(booking);
-        }}
-      />
-      <NewWalkInDialog open={walkInOpen} onOpenChange={setWalkInOpen} zones={site?.zones ?? []} />
-      <RescheduleDialog booking={rescheduleBooking} onOpenChange={(open) => !open && setRescheduleBooking(null)} />
-      <RecordPaymentDialog booking={paymentBooking} onClose={() => setPaymentBooking(null)} />
+      <BookingDialogs bookingId={detailId} onClose={() => setDetailId(null)} />
     </div>
   );
 }

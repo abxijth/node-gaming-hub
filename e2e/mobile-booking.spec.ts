@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DURATION_IDS, ZONE_IDS, installBackendMocks, type MockState } from './mock-backend';
+import { DURATION_IDS, TEST_PASSWORD, ZONE_IDS, installBackendMocks, type MockState } from './mock-backend';
 
 async function chooseSlotAndDetails(
   page: import('@playwright/test').Page,
@@ -26,29 +26,40 @@ test.describe('mobile booking journey', () => {
 
   test('mobile menu navigates to booking and home renders responsively', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Enter the');
-    await expect(page.getByText('PC Arena').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('PlayStation & sim racing');
 
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+    const menu = page.getByRole('button', { name: 'Open menu' });
+    await menu.click();
     const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
     await expect(mobileNav).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(mobileNav).toBeHidden();
+    await expect(menu).toBeFocused();
+    await menu.click();
     await mobileNav.getByRole('link', { name: 'Book a slot' }).click();
-    await expect(page).toHaveURL(/\/booking\?zone=pc-arena$/);
-    await expect(page.getByRole('heading', { name: 'Lock in your session' })).toBeVisible();
+    await expect(page).toHaveURL(/\/booking\?zone=console-lounge$/);
+    await expect(page.getByRole('heading', { name: 'Book a session' })).toBeVisible();
 
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
     }));
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+
+    await menu.click();
+    await mobileNav.getByRole('link', { name: 'Check booking status' }).click();
+    await expect(mobileNav).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Find your booking' })).toBeVisible();
   });
 
-  test('guest books a PC slot with server-priced quote and lands on the success page', async ({ page }) => {
+  test('guest books a PlayStation slot with a server-priced quote', async ({ page }) => {
     await page.goto('/booking');
-    await expect(page.getByRole('heading', { name: 'Lock in your session' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Book a session' })).toBeVisible();
 
-    // Pick PC Arena explicitly, bump the squad to 2 players, keep the 1-hour session.
-    await page.getByRole('button', { name: /PC Arena/ }).first().click();
+    // Two players share one PlayStation setup.
+    await page.getByRole('button', { name: /PlayStation/ }).first().click();
     await page.getByRole('button', { name: 'More players' }).click();
     await expect(page.getByText('2 players', { exact: true })).toBeVisible();
 
@@ -57,7 +68,7 @@ test.describe('mobile booking journey', () => {
     await slot.click();
 
     await expect(page.getByRole('heading', { name: 'Your details & payment' })).toBeVisible();
-    await expect(page.getByText('₹200').first()).toBeVisible();
+    await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();
 
     // Client-side validation blocks empty submissions.
     const submit = page.getByRole('button', { name: 'Reserve my slot' });
@@ -72,20 +83,19 @@ test.describe('mobile booking journey', () => {
     await submit.click();
 
     await expect(page).toHaveURL(/\/booking\/success\?ref=NGH-E2E123$/);
-    await expect(page.getByRole('heading', { name: /booked in/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Booking request received' })).toBeVisible();
     await expect(page.getByText('NGH-E2E123').first()).toBeVisible();
-    await expect(page.getByText('PC Arena · 1 hr')).toBeVisible();
+    await expect(page.getByText('PlayStation · 1 hr')).toBeVisible();
     await expect(page.getByText('2 players', { exact: true })).toBeVisible();
-    await expect(page.getByText('PC Rig 01')).toBeVisible();
-    await expect(page.getByText('PC Rig 02')).toBeVisible();
+    await expect(page.getByText('PlayStation 1')).toBeVisible();
     await expect(page.getByText('Pay at the venue')).toBeVisible();
-    await expect(page.getByText('₹200').first()).toBeVisible();
+    await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();
 
     // The request body carries the chosen slot, Turnstile token and idempotency key.
     expect(state.bookingRequests).toHaveLength(1);
     const request = state.bookingRequests[0];
-    expect(request.zone_id).toBe(ZONE_IDS.pc);
-    expect(request.duration_id).toBe(DURATION_IDS.pc60);
+    expect(request.zone_id).toBe(ZONE_IDS.console);
+    expect(request.duration_id).toBe(DURATION_IDS.console60);
     expect(request.players).toBe(2);
     expect(request.payment_method).toBe('pay_at_venue');
     expect(request.turnstile_token).toBe('dev-bypass-token');
@@ -97,6 +107,21 @@ test.describe('mobile booking journey', () => {
     expect(availabilityRequest?.body?.date).toBeTruthy();
     const expectedStart = new Date(`${String(availabilityRequest?.body?.date)}T18:00:00+05:30`).toISOString();
     expect(new Date(request.starts_at).toISOString()).toBe(expectedStart);
+
+    const customerPage = page.url();
+    await page.goto('/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill('staff@test.local');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const confirmation = page.getByRole('region', { name: 'Needs attention' })
+      .getByRole('listitem').filter({ hasText: 'Asha Rao' });
+    await confirmation.getByRole('button', { name: 'Review' }).click();
+    const details = page.getByRole('dialog', { name: /Booking NGH-E2E123/ });
+    await details.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(details.getByText('Confirmed', { exact: true })).toBeVisible();
+
+    await page.goto(customerPage);
+    await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
   });
 
   test('UPI booking submits a UTR for manual verification and never auto-verifies', async ({ page }) => {
@@ -109,9 +134,9 @@ test.describe('mobile booking journey', () => {
     await submit.click();
 
     await expect(page).toHaveURL(/\/booking\/success\?ref=NGH-E2E123$/);
-    await expect(page.getByText('Pay ₹100 via UPI')).toBeVisible();
+    await expect(page.getByText('Pay ₹150 via UPI')).toBeVisible();
     await expect(page.getByText('nodegaminghub@upi')).toBeVisible();
-    await expect(page.getByText('₹100').first()).toBeVisible();
+    await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/never verified automatically/i)).toBeVisible();
 
     await page.locator('#upi-ref').fill('UTR123456789');
@@ -130,6 +155,20 @@ test.describe('mobile booking journey', () => {
     expect(state.createdBooking?.payment_status).toBe('pending_verification');
     // Manual verification means the booking is not marked paid by submitting a UTR.
     expect(state.createdBooking?.amount_paid_paise).toBe(0);
+
+    const customerPage = page.url();
+    await page.goto('/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill('owner@test.local');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const payment = page.getByRole('listitem').filter({ hasText: 'UTR123456789' });
+    await payment.getByRole('link', { name: 'Review', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Verify payment' });
+    await review.getByRole('checkbox').click();
+    await review.getByRole('button', { name: 'Verify payment', exact: true }).click();
+    await expect(review).toBeHidden();
+    await page.goto(customerPage);
+    await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
   });
 
   test('traceable API failure keeps the customer on the booking form with a clear error', async ({ page }) => {
@@ -147,9 +186,9 @@ test.describe('mobile booking journey', () => {
     // A taken slot clears the chosen time so the customer picks a fresh one, and
     // surfaces a clear error instead of navigating to the success page.
     await expect(page.getByText(/That slot was just taken/)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Lock in your session' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Book a session' })).toBeVisible();
     await expect(page.getByText('Select an available start time above to continue.')).toBeVisible();
-    await expect(page).toHaveURL(/\/booking\?zone=pc-arena$/);
+    await expect(page).toHaveURL(/\/booking\?zone=console-lounge$/);
     expect(state.bookingRequests).toHaveLength(1);
   });
 });

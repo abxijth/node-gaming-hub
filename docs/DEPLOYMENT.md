@@ -15,8 +15,8 @@ The app is a guest-booking site plus an owner/staff admin console. No paid APIs,
 - Node.js 20+ and npm 10+ (use `npm ci` from `package-lock.json`)
 - A GitHub repository containing this project
 - A Supabase account + project (free tier)
-- A Cloudflare account with the domain/zone for the site (Cloudflare Pages free tier)
-- Two Cloudflare Turnstile widgets (or one widget with both production and preview domains if you prefer)
+- A Cloudflare account (Cloudflare Pages free tier). You can launch on `<project>.pages.dev` and add a custom domain later.
+- A Cloudflare Turnstile widget for the production hostname. Add another widget if you use a separate preview environment.
 
 Keep all secrets in a password manager and in the provider dashboards. `.env.local`, `.dev.vars`, and service-role keys must never be committed to Git.
 
@@ -42,37 +42,41 @@ The database is defined by version-controlled SQL in `supabase/migrations/`:
 4. `20260101000300_admin_functions.sql` — memberships, customers, events, messages, maintenance, rate limiting
 5. `20260101000400_rls.sql` — Row Level Security policies and function execute grants
 6. `20260101000500_storage.sql` — `gallery` storage bucket and policies
+7. `20260101000600_lounge_catalogue.sql` — three PlayStation setups and one sim racing rig; retires the old PC and VR catalogue entries without deleting bookings.
+8. `20260101000700_reception_checkout.sql` — staff quotes, atomic walk-in checkout, and reception check-in.
+9. `20260101000800_reception_overview.sql` — station board, daily collections, payment ledger, and booking search.
+10. `20260101000900_require_staff_activation.sql` — new Auth users must be explicitly approved before they can use the workspace.
 
 **Option A — Supabase CLI (recommended):**
 
 ```bash
 npx supabase login
 npx supabase link --project-ref <your-project-ref>
-npx supabase db push
+npx supabase db push --remote
 ```
 
-**Option B — SQL editor:** run each file in numeric order in the Supabase SQL editor. Migration `000400` grants/revokes execute permissions — do not skip it.
+**Option B — SQL editor:** run each file in numeric order in the Supabase SQL editor, then run `supabase/seed.sql`. Migration `000400` grants/revokes execute permissions — do not skip it. Prefer the CLI if you plan to use `supabase db push` for updates: it records applied migrations.
 
-Then load the seed data (safe to re-run; uses `on conflict do nothing` so owner edits are preserved):
+When using the CLI, load the seed separately (it uses `on conflict do nothing` so owner edits are preserved):
 
 ```bash
 psql "<your Supabase connection string>" -f supabase/seed.sql
 # or paste supabase/seed.sql into the SQL editor
 ```
 
-The seed creates the initial zones (**PC Arena**, **Console Lounge**, **VR Zone**), durations and prices (₹100/hr PCs, ₹150/hr console, ₹250 per 20-minute VR session), membership plans (Starter ₹1,000/20 hrs, Pro ₹2,000/50 hrs, Elite ₹4,000/120 hrs), opening hours (Mon–Fri 17:00–24:00, Sat–Sun 11:00–24:00 IST), Happy Hours and group promotions, site content, and opening-hours data.
+The seed creates example membership plans, opening hours, offers, and site content. Verify those values and enter the lounge’s contact details before sharing the live URL. Set session lengths and prices under **Settings → Rates & offers**; newly configured equipment is not available for online booking until it has an active session rate.
 
-> Contact details (`phone`, `whatsapp_number`, `email`, `address`, `map_url`, `instagram_url`) and `upi_id` are intentionally blank in the seed. Set them after deploying in **Admin → Hours & settings**.
+> Contact details (`phone`, `whatsapp_number`, `email`, `address`, `map_url`, `instagram_url`) and `upi_id` are intentionally blank in the seed. Set them in **Settings → Hours & rules**.
 
 ### 2.3 Auth configuration
 
 In Supabase Dashboard → Authentication:
 
 - Enable **Email** provider (staff sign in with email + password).
-- **Disable public sign-ups** (Authentication → Providers → Email → disable "Allow new users to sign up"). Staff accounts are created by the owner from Admin → Staff (via the service-role API) or with `scripts/seed-owner.mjs`.
+- **Disable public sign-ups** in Authentication settings before publishing. Keep Email/password sign-in enabled. Use `scripts/seed-owner.mjs` for the first owner; the owner creates staff accounts from **Settings → Staff access**.
 - Set the **Site URL** to your production URL and add preview/local URLs only if needed.
 - Keep JWT expiry at the default or a reasonable value. There is no customer auth — customers book as guests.
-- The `on_auth_user_created` trigger automatically creates a staff-role profile row for each new auth user; the owner seed script and Staff API promote/set roles explicitly.
+- The `on_auth_user_created` trigger creates an inactive staff profile for each new Auth user. The owner seed script and Staff API explicitly assign roles and activate approved users.
 
 ### 2.4 Storage
 
@@ -81,7 +85,7 @@ Migration `000500_storage.sql` creates the public `gallery` bucket with:
 - allowed types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`
 - public read, owner-only insert/update/delete policies
 
-Verify it under Storage → Buckets. Gallery uploads from **Admin → Gallery** rely on the authenticated owner session and these policies.
+This bucket is retained by the migrations. The current site does not need gallery uploads for launch.
 
 ### 2.5 First owner account
 
@@ -100,14 +104,14 @@ Or with environment variables: `OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_NAME`.
 
 The script creates the auth user (or updates an existing one), confirms the email, and upserts `profiles` with `role = 'owner'` and `is_active = true`. If the account already exists, passing `--password` resets its password; omitting it leaves the password unchanged.
 
-After sign-in at `/admin/login`, create staff accounts from **Admin → Staff** (owner-only).
+After sign-in at `/admin/login`, create staff accounts from **Settings → Staff access** (owner-only).
 
 ### 2.6 Maintenance scheduling (expiry)
 
 Booking holds and memberships expire in two complementary ways:
 
 1. **Lazy expiry** runs automatically inside availability checks, booking creation and reschedules: pending holds whose `expires_at` has passed are released before allocation, and expired memberships are rejected at use time.
-2. **Background sweep** flips statuses and writes history/transaction rows. Staff can trigger it from **Admin → Dashboard → Run expiry check** (`admin_run_maintenance()`), or you can schedule the service-role-only SQL functions.
+2. **Background sweep** flips statuses and writes history/transaction rows. Staff can trigger it from **Reception → … → Run expiry check** (`admin_run_maintenance()`), or you can schedule the service-role-only SQL functions.
 
 On Supabase projects that support `pg_cron`, schedule a sweep every 5 minutes (run once as the database owner in the SQL editor):
 
@@ -186,7 +190,16 @@ Vite inlines `VITE_*` values at build time: after changing any `VITE_*` variable
 4. Cloudflare Pages automatically detects `functions/` at the repo root and deploys Pages Functions at `/api/*`. `wrangler.toml` in the repo sets `pages_build_output_dir = "dist"` and `nodejs_compat`.
 5. Add the environment variables above and deploy.
 
-`public/_redirects` provides the SPA fallback (`/* /index.html 200`) and `public/_headers` sets security/cache headers for `/assets/*` and `/api/*`.
+`public/_redirects` provides the SPA fallback (`/* /index.html 200`). `public/_headers` sets security headers and disables caching on `/api/*`. Static files use Cloudflare Pages' default cache behavior, so a fallback HTML response cannot stay cached as an immutable script.
+
+The current `node-gaming-hub.pages.dev` project uses **Direct Upload**. To deploy an update to that project, sign in with `npx wrangler login`, export the public `VITE_*` build variables listed above, and run these commands from the repository root:
+
+```bash
+npm run build
+npx wrangler pages deploy dist --project-name node-gaming-hub --branch main
+```
+
+Deploy from the repository root so Wrangler also finds and builds `functions/`. Keep the production API and Turnstile secrets in the Pages project, not in the build environment. Apply database migrations before uploading a frontend that uses them.
 
 ### 3.4 Local development and API testing
 
@@ -215,16 +228,17 @@ Add your custom domain under Pages → Custom domains and follow the DNS instruc
 
 ## 4. Post-deployment checklist
 
-- [ ] `GET /api/health` returns `{ "ok": true }` (and confirms server config is present).
-- [ ] Public pages load seeded settings/content/zones/plans: `/`, `/zones`, `/membership`, `/events`, `/gallery`, `/contact`, `/privacy`, `/terms`.
-- [ ] Configure contact details, address, map URL and UPI ID in **Admin → Hours & settings**; verify footer/contact page and that UPI booking shows the UPI ID.
-- [ ] Owner can sign in at `/admin/login` and sees Dashboard data.
-- [ ] Create a staff account in **Admin → Staff**; verify staff can manage bookings but cannot open owner-only pages (Pricing, Zones, Staff, Hours, Content, Gallery, Events, Audit logs) and receives no owner-only nav items.
-- [ ] Make a test booking on mobile: pick zone/players/duration/date/time → details → success page; confirm equipment is allocated and price matches.
+- [ ] `GET /api/health` returns `{ "ok": true }` to confirm Pages Functions are deployed. Verify database and Turnstile configuration through the workflows below.
+- [ ] Public pages load venue settings, equipment, and plans: `/`, `/zones`, `/membership`, `/booking`, `/contact`, `/privacy`, `/terms`.
+- [ ] Configure contact details, address, map URL and UPI ID in **Settings → Hours & rules**; verify the contact page and that UPI booking shows the UPI ID.
+- [ ] Owner can sign in at `/admin/login` and see the four stations in Reception.
+- [ ] Create a staff account in **Settings → Staff access**; verify staff can manage bookings but cannot open owner-only settings.
+- [ ] Make a mobile **Pay at venue** test booking. Match the reference in Reception → Booking confirmations, confirm it as staff, and refresh the customer status page. Cancel the test booking afterward.
+- [ ] Submit a test contact enquiry and verify it appears in Inbox. Test a walk-in and its station assignment with the live database before accepting customers.
 - [ ] Confirm Turnstile appears in production (not the dev bypass message) and blocks missing/invalid tokens server-side.
 - [ ] Check headers on `/` (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) and `Cache-Control: no-store` on `/api/*`.
 - [ ] Confirm RLS: using only the anon key, `customers`, `bookings`, `payments`, `profiles`, `audit_logs` return no rows.
-- [ ] Run the expiry maintenance job once (Dashboard button or scheduled job) and verify no errors.
+- [ ] Run the expiry maintenance job once (Reception menu or scheduled job) and verify no errors.
 - [ ] Add the production site URL to Supabase Auth → URL Configuration and Turnstile widget domains.
 - [ ] Complete the handover checklist in `docs/HANDOVER_CHECKLIST.md`.
 

@@ -23,9 +23,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Card } from '@/components/ui/card';
 import { DataErrorState, EmptyState, PageHero } from '@/components/PublicLayout';
 import { Turnstile } from '@/components/Turnstile';
-import { ACCENT_STYLES, ZoneIcon, zonePlayerLabel } from '@/components/ZoneCard';
+import { ZoneIcon, zonePlayerLabel } from '@/components/ZoneCard';
 import { useSiteData } from '@/hooks/useSiteData';
 import { apiPost, ApiClientError } from '@/lib/api';
 import { getSettingNumber, getSettingString } from '@/lib/content';
@@ -56,11 +57,11 @@ function BookingSummary({
   slotLabel: string | null;
 }) {
   return (
-    <div className="surface p-5 lg:sticky lg:top-20">
-      <p className="eyebrow">Your booking</p>
+    <Card className="p-5">
+      <h2 className="text-3xl font-semibold">Your session</h2>
       <dl className="mt-4 space-y-3 text-sm">
         <div className="flex items-start justify-between gap-3">
-          <dt className="text-muted-foreground">Zone</dt>
+          <dt className="text-muted-foreground">Setup</dt>
           <dd className="text-right font-medium">{zone ? zone.name : 'Not selected'}</dd>
         </div>
         <div className="flex items-start justify-between gap-3">
@@ -80,11 +81,10 @@ function BookingSummary({
           <dd className="text-right font-medium">{slotLabel ?? 'Not selected'}</dd>
         </div>
       </dl>
-      <p className="mt-5 border-t border-white/[0.06] pt-4 text-xs leading-relaxed text-muted-foreground">
-        No payment is taken online. Your reservation is held for a limited time while our team confirms it, and
-        equipment is allocated to you immediately.
+      <p className="mt-5 border-t pt-4 text-xs leading-relaxed text-muted-foreground">
+        We hold the setup for a limited time while staff confirm your reservation.
       </p>
-    </div>
+    </Card>
   );
 }
 
@@ -93,7 +93,10 @@ export function BookingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const zones = useMemo(() => data?.zones ?? [], [data]);
+  const zones = useMemo(
+    () => (data?.zones ?? []).filter((item) => item.resources?.length && item.durations?.length),
+    [data],
+  );
   const presetSlug = searchParams.get('zone');
 
   const [zoneId, setZoneId] = useState<string>('');
@@ -116,7 +119,7 @@ export function BookingPage() {
   // Preselect zone from ?zone=slug and sensible defaults.
   useEffect(() => {
     if (!zones.length) return;
-    if (!zoneId) {
+    if (!zones.some((item) => item.id === zoneId)) {
       const fromParam = presetSlug ? zones.find((z) => z.slug === presetSlug) : null;
       const initial = fromParam ?? zones[0];
       setZoneId(initial.id);
@@ -288,7 +291,7 @@ export function BookingPage() {
   if (isLoading) {
     return (
       <>
-        <PageHero eyebrow="Book a slot" title="Lock in your session" />
+        <PageHero title="Book a session" />
         <div className="container grid gap-6 py-10 lg:grid-cols-[1fr_320px]">
           <Skeleton className="h-[520px]" />
           <Skeleton className="h-72" />
@@ -308,12 +311,13 @@ export function BookingPage() {
   if (!zones.length) {
     return (
       <>
-        <PageHero eyebrow="Book a slot" title="Lock in your session" />
+        <PageHero title="Book a session" />
         <div className="container py-12">
           <EmptyState
             icon={<CalendarDays className="h-6 w-6" />}
             title="Online booking is being set up"
-            description="Our zones are being configured. Please check back soon or contact the hub to reserve a slot."
+            description="Contact the lounge to ask about sessions and rates."
+            action={<Button asChild><Link to="/contact">Contact us</Link></Button>}
           />
         </div>
       </>
@@ -326,16 +330,15 @@ export function BookingPage() {
   return (
     <>
       <PageHero
-        eyebrow="Book a slot"
-        title="Lock in your session"
-        subtitle="Pick your zone, squad size, session length and an available start time. You only see times with real equipment free — and no account is needed."
+        title="Book a session"
+        subtitle="Choose a setup and an available time. You don’t need an account."
       />
 
       <section className="section pt-8">
         <div className="container grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-6">
             {/* Step 1: zone, players, duration */}
-            <div className="surface p-5 sm:p-6">
+            <Card className="p-5 sm:p-6">
               <div className="flex items-center gap-3">
                 <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-xs font-bold text-violet-200 ring-1 ring-primary/25">
                   1
@@ -343,32 +346,30 @@ export function BookingPage() {
                 <h2 className="font-display text-lg font-semibold">Choose zone & session</h2>
               </div>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 {zones.map((item) => {
-                  const accent = ACCENT_STYLES[item.accent] ?? ACCENT_STYLES.violet;
                   const selected = item.id === zoneId;
                   return (
-                    <button
+                    <Button
                       key={item.id}
                       type="button"
+                      variant="outline"
                       onClick={() => setZoneId(item.id)}
                       aria-pressed={selected}
                       className={cn(
-                        'flex flex-col items-start gap-2 rounded-2xl border p-4 text-left transition-colors',
-                        selected
-                          ? 'border-primary/60 bg-primary/10'
-                          : 'border-white/[0.08] bg-white/[0.02] hover:border-white/20',
+                         'h-auto flex-col items-start gap-2 whitespace-normal p-4 text-left',
+                         selected && 'border-primary bg-accent hover:bg-accent',
                       )}
                     >
                       <div className="flex w-full items-center justify-between">
-                        <span className={cn('grid h-9 w-9 place-items-center rounded-xl border', accent.bg, accent.border, accent.text)}>
+                        <span className="grid size-9 place-items-center rounded-md bg-accent text-primary">
                           <ZoneIcon slug={item.slug} className="h-4 w-4" />
                         </span>
                         {selected && <CheckCircle2 className="h-4 w-4 text-violet-300" />}
                       </div>
                       <span className="text-sm font-semibold text-foreground">{item.name}</span>
                       <span className="text-xs text-muted-foreground">{zonePlayerLabel(item)}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -413,21 +414,20 @@ export function BookingPage() {
                         durations.map((item) => {
                           const selected = item.id === durationId;
                           return (
-                            <button
+                            <Button
                               key={item.id}
                               type="button"
+                              variant="outline"
                               onClick={() => setDurationId(item.id)}
                               aria-pressed={selected}
                               className={cn(
-                                'rounded-xl border px-3.5 py-2 text-left text-sm transition-colors',
-                                selected
-                                  ? 'border-primary/60 bg-primary/15 text-violet-100'
-                                  : 'border-white/10 bg-white/[0.02] text-muted-foreground hover:border-white/20',
+                                'h-auto flex-col items-start gap-0.5 px-3 py-2 text-left',
+                                selected && 'border-primary bg-accent text-accent-foreground',
                               )}
                             >
                               <span className="block font-medium">{item.label || formatDuration(item.minutes)}</span>
                               <span className="block text-xs opacity-80">{formatPaise(item.price_paise)} / station</span>
-                            </button>
+                            </Button>
                           );
                         })
                       ) : (
@@ -442,10 +442,10 @@ export function BookingPage() {
                   </div>
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Step 2: date & time */}
-            <div className="surface p-5 sm:p-6">
+            <Card className="p-5 sm:p-6">
               <div className="flex items-center gap-3">
                 <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-xs font-bold text-violet-200 ring-1 ring-primary/25">
                   2
@@ -458,22 +458,22 @@ export function BookingPage() {
                   const display = dateKeyToDisplay(key);
                   const selected = key === dateKey;
                   return (
-                    <button
+                    <Button
                       key={key}
                       type="button"
+                      variant="outline"
                       onClick={() => setDateKey(key)}
                       aria-pressed={selected}
+                      aria-label={display.full}
                       className={cn(
-                        'flex min-w-[68px] flex-col items-center rounded-xl border px-3 py-2 text-center transition-colors',
-                        selected
-                          ? 'border-primary/60 bg-primary/15 text-violet-100'
-                          : 'border-white/[0.08] bg-white/[0.02] text-muted-foreground hover:border-white/20',
+                        'h-auto min-w-[68px] flex-col gap-0.5 px-3 py-2',
+                        selected && 'border-primary bg-accent text-accent-foreground',
                       )}
                     >
                       <span className="text-[11px] uppercase tracking-wider opacity-75">{display.weekday}</span>
                       <span className="text-lg font-semibold leading-tight">{display.day}</span>
                       <span className="text-[11px] uppercase tracking-wider opacity-75">{display.month}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -516,23 +516,17 @@ export function BookingPage() {
                       {availability.slots.map((slot) => {
                         const selected = slot.starts_at === startsAt;
                         return (
-                          <button
+                          <Button
                             key={slot.starts_at}
                             type="button"
+                            variant={selected ? 'default' : 'outline'}
                             disabled={!slot.available}
                             onClick={() => setStartsAt(slot.starts_at)}
                             aria-pressed={selected}
-                            className={cn(
-                              'rounded-xl border px-2 py-2.5 text-sm font-medium transition-colors',
-                              selected
-                                ? 'border-primary bg-primary text-white'
-                                : slot.available
-                                  ? 'border-white/12 bg-white/[0.03] text-foreground hover:border-primary/50 hover:bg-primary/10'
-                                  : 'cursor-not-allowed border-white/[0.05] bg-transparent text-muted-foreground/40 line-through',
-                            )}
+                            className="px-2 disabled:line-through"
                           >
                             {formatIstTime(slot.starts_at)}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -543,7 +537,7 @@ export function BookingPage() {
                   </>
                 ) : null}
               </div>
-            </div>
+            </Card>
 
             {/* Step 3: details */}
             <div className={cn('surface p-5 sm:p-6', !startsAt && 'opacity-60')}>
@@ -638,7 +632,7 @@ export function BookingPage() {
                   )}
 
                   {membershipCode?.trim() && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-secondary/25 bg-secondary/5 p-3.5 text-sm text-cyan-100">
+                    <div className="flex items-start gap-2.5 rounded-md border bg-accent p-3.5 text-sm text-accent-foreground">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
                       We&apos;ll validate your member code with your mobile number. If valid, this session is settled using
                       membership hours (no cash payment due now).

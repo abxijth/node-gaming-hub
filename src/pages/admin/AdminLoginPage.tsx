@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Gamepad2, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Loader2, Lock } from 'lucide-react';
+import { Brand } from '@/components/Brand';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
@@ -42,39 +45,24 @@ export function AdminLoginPage() {
   const blockedSession = !loading && session && profile && !profile.is_active;
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-12">
-      <div className="pointer-events-none absolute inset-0 grid-lines opacity-40" aria-hidden="true" />
-      <div className="pointer-events-none absolute left-1/2 top-1/3 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-3xl" aria-hidden="true" />
-      <div className="relative w-full max-w-md">
-        <div className="mb-6 flex items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> Back to website
-          </Link>
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-secondary" /> Staff area
-          </span>
-        </div>
-
-        <div className="surface p-6 sm:p-8">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/15 text-violet-300 ring-1 ring-primary/30">
-            <Gamepad2 className="h-6 w-6" />
-          </div>
-          <h1 className="mt-5 font-display text-2xl font-bold">Staff sign in</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Sign in with your hub account to manage bookings, memberships and payments.
-          </p>
-
+    <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <div className="w-full max-w-sm">
+        <Card>
+          <CardHeader>
+            <Brand className="w-fit" />
+            <h1 className="pt-2 text-4xl font-bold">Staff sign in</h1>
+            <CardDescription>Use your staff account to manage the lounge.</CardDescription>
+          </CardHeader>
+          <CardContent>
           {blockedSession ? (
             <div className="mt-6 space-y-4">
-              <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
-                Your staff account is deactivated. Please contact the owner to restore access.
-              </div>
+              <Alert variant="destructive"><AlertDescription>Your staff account is deactivated. Contact the owner to restore access.</AlertDescription></Alert>
               <Button type="button" variant="outline" onClick={() => void signOut()} className="w-full">
                 Sign out
               </Button>
             </div>
           ) : (
-            <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
+            <form onSubmit={onSubmit} className="space-y-4" noValidate>
               <div className="space-y-2">
                 <Label htmlFor="admin-email">Email</Label>
                 <Input
@@ -98,9 +86,7 @@ export function AdminLoginPage() {
                 />
               </div>
               {error && (
-                <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                  {error}
-                </div>
+                <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
               )}
               <Button type="submit" size="lg" className="w-full" disabled={submitting || loading}>
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
@@ -111,8 +97,10 @@ export function AdminLoginPage() {
               </p>
             </form>
           )}
-        </div>
+          </CardContent>
+        </Card>
+        <Button asChild variant="link" className="mt-3 px-0"><Link to="/"><ArrowLeft aria-hidden="true" /> Back to website</Link></Button>
       </div>
-    </div>
+    </main>
   );
 }

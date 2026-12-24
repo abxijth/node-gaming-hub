@@ -695,7 +695,7 @@ export function HoursSettingsPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Hours & settings"
+        title="Hours & rules"
         description="Configure opening hours, closures, venue contact details, UPI details and booking rules."
         actions={
           <Button variant="outline" size="sm" onClick={() => void dataQuery.refetch()} disabled={dataQuery.isFetching}>

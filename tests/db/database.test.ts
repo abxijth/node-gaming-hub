@@ -12,13 +12,13 @@ const PLAIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3';
 const ZONE = {
   pc: '11111111-1111-4111-8111-111111111101',
   console: '11111111-1111-4111-8111-111111111102',
-  vr: '11111111-1111-4111-8111-111111111103',
+  sim: '11111111-1111-4111-8111-111111111104',
 };
 
 const DURATION = {
   pc60: '22222222-2222-4222-8222-222222222101',
   console60: '22222222-2222-4222-8222-222222222102',
-  vr20: '22222222-2222-4222-8222-222222222103',
+  sim20: '22222222-2222-4222-8222-222222222104',
 };
 
 const PLAN = {
@@ -200,6 +200,16 @@ beforeAll(async () => {
     await pool.query(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
   }
   await pool.query(fs.readFileSync(path.resolve('supabase/seed.sql'), 'utf8'));
+  await pool.query(`
+    insert into zones (id, slug, name, min_players, max_players, players_per_resource)
+    values ('${ZONE.pc}', 'test-pc', 'Test stations', 1, 5, 1);
+    insert into resources (zone_id, code, name)
+    select '${ZONE.pc}', 'PC-0' || n, 'Test station ' || n from generate_series(1, 5) n;
+    insert into zone_durations (id, zone_id, minutes, price_paise, label) values
+      ('${DURATION.pc60}', '${ZONE.pc}', 60, 10000, '1 hour'),
+      ('${DURATION.console60}', '${ZONE.console}', 60, 15000, '1 hour'),
+      ('${DURATION.sim20}', '${ZONE.sim}', 20, 25000, '20 minutes');
+  `);
 });
 
 afterAll(async () => {
@@ -210,6 +220,129 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await resetOperationalData();
+});
+
+describe('lounge catalogue', () => {
+  it('publishes three PlayStation setups and one sim rig', async () => {
+    const { rows } = await runAs('anon', null, (client) => client.query(`
+      select z.name, count(r.id)::int as setups
+      from zones z
+      join resources r on r.zone_id = z.id
+      where z.slug <> 'test-pc'
+      group by z.name
+      order by z.name
+    `));
+    expect(rows).toEqual([{ name: 'PlayStation', setups: 3 }, { name: 'Sim racing', setups: 1 }]);
+  });
+});
+
+describe('reception checkout', () => {
+  const submit = (key: string, payload: Record<string, unknown>, amount: number, actor = STAFF_ID) =>
+    runAs('authenticated', actor, async (client) =>
+      (await client.query('select admin_checkout_walk_in($1, $2, $3, false) as booking', [
+        JSON.stringify(payload), key, amount,
+      ])).rows[0].booking,
+    );
+
+  function deskPayload(overrides: Record<string, unknown> = {}) {
+    return {
+      zone_id: ZONE.console,
+      duration_id: DURATION.console60,
+      starts_at: futureSlot(),
+      name: 'Desk customer',
+      players: 2,
+      payment_method: 'cash',
+      payment_confirmed: true,
+      ...overrides,
+    };
+  }
+
+  it('quotes the actual setup price and records payment and allocation only once', async () => {
+    const payload = deskPayload();
+    const quote = await runAs('authenticated', STAFF_ID, async (client) =>
+      (await client.query('select admin_quote_walk_in($1, $2, $3, $4) as quote', [
+        payload.zone_id, payload.duration_id, payload.players, payload.starts_at,
+      ])).rows[0].quote,
+    );
+    expect(quote).toMatchObject({ due_paise: 15000, available_stations: 3, unit_count: 1 });
+    const key = crypto.randomUUID();
+    const booking = await submit(key, payload, 15000);
+    expect(booking).toMatchObject({ source: 'walk_in', status: 'confirmed', payment_status: 'paid', amount_paid_paise: 15000 });
+    expect(booking.resources).toHaveLength(1);
+    expect((await submit(key, payload, 15000)).id).toBe(booking.id);
+    const { rows } = await pool.query('select amount_paise from payments where booking_id = $1', [booking.id]);
+    expect(rows).toEqual([{ amount_paise: 15000 }]);
+    await expectDbError(submit(key, payload, 15000, OWNER_ID), 'FORBIDDEN');
+  });
+
+  it('rejects stale prices, unconfirmed payments and inactive staff without writing records', async () => {
+    await expectDbError(submit(crypto.randomUUID(), deskPayload(), 14000), 'PRICE_CHANGED');
+    await expectDbError(submit(crypto.randomUUID(), deskPayload({ payment_confirmed: false }), 15000), 'PAYMENT_NOT_CONFIRMED');
+    await expectDbError(submit(crypto.randomUUID(), deskPayload(), 15000, PLAIN_ID), 'FORBIDDEN');
+    expect((await pool.query('select count(*)::int as count from bookings')).rows[0].count).toBe(0);
+    expect((await pool.query('select count(*)::int as count from payments')).rows[0].count).toBe(0);
+  });
+
+  it('never records payment for a checkout that loses the last station', async () => {
+    const payload = deskPayload({ zone_id: ZONE.sim, duration_id: DURATION.sim20, players: 1 });
+    const results = await Promise.allSettled([
+      submit(crypto.randomUUID(), payload, 25000),
+      submit(crypto.randomUUID(), payload, 25000, OWNER_ID),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { message: 'SLOT_UNAVAILABLE' } });
+    expect((await pool.query('select count(*)::int as count from payments')).rows[0].count).toBe(1);
+  });
+
+  it('uses membership minutes at check-in and never records a cash payment for the session', async () => {
+    const member = await activateMembership();
+    const payload = deskPayload({ membership_code: member.member_code, phone: '9876543210', payment_confirmed: false });
+    const booking = await submit(crypto.randomUUID(), payload, 0);
+    expect(booking).toMatchObject({
+      payment_method: 'membership', membership_id: member.id, membership_minutes: 60, membership_deducted: false,
+    });
+    expect((await pool.query('select amount_paise from payments where booking_id = $1', [booking.id])).rows).toEqual([]);
+    await expectDbError(submit(crypto.randomUUID(), { ...payload, phone: '9876543211' }, 0), 'MEMBERSHIP_INVALID');
+    await expectDbError(runAs('authenticated', STAFF_ID, (client) =>
+      client.query('select admin_check_in_at_reception($1)', [booking.id])), 'CHECK_IN_WINDOW');
+    await pool.query("update bookings set starts_at = now() - interval '1 minute', ends_at = now() + interval '59 minutes' where id = $1", [booking.id]);
+    await runAs('authenticated', STAFF_ID, async (client) => {
+      const { rows } = await client.query('select admin_check_in_at_reception($1) as booking', [booking.id]);
+      expect(rows[0].booking).toMatchObject({ status: 'checked_in', payment_status: 'paid', membership_deducted: true });
+    });
+  });
+
+  it('allows unpaid reservations but rejects immediate handover without payment', async () => {
+    const payload = deskPayload({ payment_method: 'pay_at_venue', payment_confirmed: false });
+    const booking = await submit(crypto.randomUUID(), payload, 15000);
+    expect(booking).toMatchObject({ status: 'confirmed', payment_status: 'unpaid', amount_paid_paise: 0 });
+    await runAs('authenticated', STAFF_ID, async (client) => {
+      // Use the transaction clock; this check occurs before allocating a station.
+      await expectDbError(client.query(`select admin_checkout_walk_in(
+        $1::jsonb || jsonb_build_object('starts_at', now()), $2, 15000, true
+      )`, [JSON.stringify(payload), crypto.randomUUID()]), 'INVALID_PAYMENT');
+    }, { commit: false });
+  });
+
+  it('reflects a paid assignment and its collection in the reception records', async () => {
+    await runAs('authenticated', STAFF_ID, async (client) => {
+      const date = istDateKey(0);
+      const payload = deskPayload({ starts_at: futureSlot(1), payment_reference: 'RECEPTION-SMOKE' });
+      const { rows } = await client.query('select admin_checkout_walk_in($1, $2, $3, false) as booking', [
+        JSON.stringify(payload), crypto.randomUUID(), 15000,
+      ]);
+      expect(rows[0].booking.status).toBe('confirmed');
+      await client.query("select admin_update_booking_status($1, 'checked_in')", [rows[0].booking.id]);
+      const snapshot = (await client.query('select admin_reception_snapshot() as response')).rows[0].response;
+      expect(snapshot.bookings).toContainEqual(expect.objectContaining({ id: rows[0].booking.id, status: 'checked_in' }));
+      const collections = (await client.query('select admin_daily_collections($1) as response', [date])).rows[0].response;
+      expect(collections).toMatchObject({ count: 1, total_paise: 15000, methods: [{ method: 'cash', amount_paise: 15000 }] });
+      const history = (await client.query("select admin_payment_ledger('history', $1, 'RECEPTION-SMOKE') as response", [date])).rows[0].response;
+      expect(history).toMatchObject({ count: 1, rows: [{ booking_id: rows[0].booking.id }] });
+      const matches = await client.query('select id from admin_search_bookings($1)', ['desk customer']);
+      expect(matches.rows).toEqual([{ id: rows[0].booking.id }]);
+    }, { commit: false });
+  });
 });
 
 describe('pricing engine', () => {
@@ -249,7 +382,7 @@ describe('pricing engine', () => {
       expect(consoleFour).toMatchObject({ unit_count: 1, subtotal_paise: 15000, discount_paise: 0, total_paise: 15000 });
 
       // VR is a 20-minute session for one player.
-      const vr = await quote(ZONE.vr, DURATION.vr20, 1, '2026-12-19T12:00:00Z');
+      const vr = await quote(ZONE.sim, DURATION.sim20, 1, '2026-12-19T12:00:00Z');
       expect(vr).toMatchObject({
         duration_minutes: 20,
         unit_count: 1,
@@ -266,7 +399,7 @@ describe('pricing engine', () => {
       'INVALID_PLAYERS',
     );
     await expectDbError(
-      runAs('postgres', null, (c) => c.query('select get_booking_quote($1,$2,2,$3)', [ZONE.vr, DURATION.vr20, '2026-12-19T12:00:00Z'])),
+      runAs('postgres', null, (c) => c.query('select get_booking_quote($1,$2,2,$3)', [ZONE.sim, DURATION.sim20, '2026-12-19T12:00:00Z'])),
       'INVALID_PLAYERS',
     );
     await expectDbError(
@@ -1219,6 +1352,17 @@ describe('payments (manual UPI verification and recording)', () => {
 });
 
 describe('permissions and row-level security', () => {
+  it('does not grant staff access when a new Auth user is created', async () => {
+    const id = crypto.randomUUID();
+    await expectDbError(runAs('postgres', id, async (client) => {
+      await client.query("insert into auth.users (id, email) values ($1, 'new-user@test.local')", [id]);
+      await client.query('set local role authenticated');
+      const profile = await client.query('select role, is_active from profiles where id = $1', [id]);
+      expect(profile.rows).toEqual([{ role: 'staff', is_active: false }]);
+      await client.query('select admin_reception_snapshot()');
+    }, { commit: false }), 'FORBIDDEN');
+  });
+
   it('restricts anonymous and non-admin reads to public active/published data', async () => {
     await insertCustomer();
     const booking = await createOnlineBooking(bookingPayload());

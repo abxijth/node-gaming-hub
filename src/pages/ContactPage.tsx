@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Clock, Instagram, Mail, MapPin, MessageCircle, Phone, Send } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PageHero } from '@/components/PublicLayout';
 import { Turnstile } from '@/components/Turnstile';
 import { useSiteData } from '@/hooks/useSiteData';
@@ -61,139 +62,64 @@ export function ContactPage() {
     }
   });
 
-  const mapEmbedUrl = mapUrl && (mapUrl.includes('/maps/embed') || mapUrl.includes('output=embed'))
-    ? mapUrl
-    : mapUrl
-      ? `https://maps.google.com/maps?q=${encodeURIComponent(address || businessName)}&output=embed`
-      : null;
+  const directions = mapUrl || (address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+    : '');
 
   return (
     <>
-      <PageHero
-        eyebrow="Contact & location"
-        title="Come say hello"
-        subtitle="Questions about bookings, memberships, parties or tournaments? Send us a message, call the hub or drop by during opening hours."
-      />
+      <PageHero title="Contact" subtitle="Find the lounge, check our hours, or ask us about a booking." />
 
       <section className="section">
         <div className="container grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-          <div className="space-y-5">
-            <div className="surface p-6">
-              <h2 className="font-display text-lg font-semibold">Visit {businessName}</h2>
-              <ul className="mt-4 space-y-4 text-sm">
-                <li className="flex gap-3">
-                  <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
-                  <div>
-                    <p className="font-medium">Address</p>
-                    <p className="mt-0.5 text-muted-foreground">{address || 'Address is being updated. Contact us for directions.'}</p>
-                    {mapUrl && (
-                      <a href={mapUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-secondary hover:underline">
-                        Open in Google Maps
-                      </a>
-                    )}
-                  </div>
-                </li>
-                <li className="flex gap-3">
-                  <Phone className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
-                  <div>
-                    <p className="font-medium">Phone</p>
-                    {phone ? (
-                      <a href={`tel:${phone.replace(/\s+/g, '')}`} className="mt-0.5 block text-muted-foreground hover:text-foreground">
-                        {phone}
-                      </a>
-                    ) : (
-                      <p className="mt-0.5 text-muted-foreground">Phone number coming soon.</p>
-                    )}
-                  </div>
-                </li>
-                <li className="flex gap-3">
-                  <Mail className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
-                  <div>
-                    <p className="font-medium">Email</p>
-                    {email ? (
-                      <a href={`mailto:${email}`} className="mt-0.5 block text-muted-foreground hover:text-foreground">
-                        {email}
-                      </a>
-                    ) : (
-                      <p className="mt-0.5 text-muted-foreground">Email coming soon.</p>
-                    )}
-                  </div>
-                </li>
-                {whatsapp && (
-                  <li className="flex gap-3">
-                    <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
-                    <div>
-                      <p className="font-medium">WhatsApp</p>
-                      <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="mt-0.5 block text-muted-foreground hover:text-foreground">
-                        Chat with the hub
-                      </a>
-                    </div>
-                  </li>
-                )}
-                {instagram && (
-                  <li className="flex gap-3">
-                    <Instagram className="mt-0.5 h-5 w-5 shrink-0 text-pink-400" />
-                    <div>
-                      <p className="font-medium">Instagram</p>
-                      <a href={instagram} target="_blank" rel="noreferrer" className="mt-0.5 block break-all text-muted-foreground hover:text-foreground">
-                        {instagram.replace(/^https?:\/\/(www\.)?instagram\.com\/?/, '@').replace(/\/$/, '')}
-                      </a>
-                    </div>
-                  </li>
-                )}
-              </ul>
-            </div>
-
-            <div className="surface p-6">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-                <Clock className="h-5 w-5 text-secondary" /> Opening hours
-              </h2>
-              {hourRows.length ? (
-                <dl className="mt-4 space-y-2.5 text-sm">
-                  {hourRows.map((row) => (
-                    <div key={row.label} className="flex justify-between gap-4 border-b border-white/[0.06] pb-2.5 last:border-0 last:pb-0">
-                      <dt className="text-muted-foreground">{row.label}</dt>
-                      <dd className="font-medium">{row.value}</dd>
+          <div className="grid min-w-0 gap-4">
+            <Card>
+              <CardHeader><h2 className="text-3xl font-bold">Visit {businessName}</h2></CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <address className="not-italic text-muted-foreground">{address || 'Use the contact form to ask for directions.'}</address>
+                {directions && <Button size="sm" variant="outline" asChild>
+                  <a href={directions} target="_blank" rel="noreferrer">Get directions <ArrowUpRight aria-hidden="true" /></a>
+                </Button>}
+                {hourRows.length > 0 && <h3 className="pt-3 font-semibold">Opening hours</h3>}
+                <dl className="divide-y">
+                  {hourRows.map(({ label, value }) => (
+                    <div key={label} className="flex justify-between gap-4 py-2.5">
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="text-right font-medium">{value}</dd>
                     </div>
                   ))}
                 </dl>
-              ) : (
-                <p className="mt-3 text-sm text-muted-foreground">Opening hours are being updated.</p>
-              )}
-              <p className="mt-4 text-xs text-muted-foreground">Holiday closures and maintenance windows are shown when booking online.</p>
-            </div>
-
-            {mapEmbedUrl && (
-              <div className="overflow-hidden rounded-2xl border border-white/[0.07]">
-                <iframe
-                  title="Map to the hub"
-                  src={mapEmbedUrl}
-                  className="h-64 w-full"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-              </div>
+              </CardContent>
+            </Card>
+            {(phone || email || whatsapp || instagram) && (
+              <Card>
+                <CardHeader><h2 className="text-3xl font-bold">Call or message</h2></CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                  {phone && <Button asChild variant="outline" size="sm"><a href={`tel:${phone.replace(/\s+/g, '')}`}>{phone}</a></Button>}
+                  {email && <Button asChild variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal break-all"><a href={`mailto:${email}`}>{email}</a></Button>}
+                  {whatsapp && <Button asChild variant="outline" size="sm"><a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">WhatsApp</a></Button>}
+                  {instagram && <Button asChild variant="outline" size="sm"><a href={instagram} target="_blank" rel="noreferrer">Instagram</a></Button>}
+                </CardContent>
+              </Card>
             )}
           </div>
 
-          <Card>
+          <Card className="self-start">
             <CardHeader>
-              <CardTitle>Send us a message</CardTitle>
+              <CardTitle className="font-display text-3xl">Send a message</CardTitle>
             </CardHeader>
             <CardContent>
               {submitted ? (
-                <div className="flex flex-col items-start gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-5">
+                <Alert>
                   <CheckCircle2 className="h-6 w-6 text-emerald-400" />
                   <div>
-                    <h3 className="font-semibold">Message sent</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Thanks for reaching out! Our team will get back to you as soon as possible.
-                    </p>
+                    <h3 className="mb-1 font-medium">Message sent</h3>
+                    <AlertDescription>We’ll reply using the contact details you provided.</AlertDescription>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => setSubmitted(false)}>
+                  <Button className="mt-3" variant="outline" size="sm" onClick={() => setSubmitted(false)}>
                     Send another message
                   </Button>
-                </div>
+                </Alert>
               ) : (
                 <form onSubmit={onSubmit} className="space-y-4" noValidate>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -226,12 +152,10 @@ export function ContactPage() {
                   </div>
                   <Turnstile onToken={setToken} />
                   {serverError && (
-                    <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                      {serverError}
-                    </div>
+                    <Alert variant="destructive"><AlertDescription>{serverError}</AlertDescription></Alert>
                   )}
                   <Button type="submit" size="lg" disabled={isSubmitting || !token}>
-                    <Send className="h-4 w-4" /> {isSubmitting ? 'Sending…' : 'Send message'}
+                    {isSubmitting ? 'Sending…' : 'Send message'}
                   </Button>
                   <p className="text-xs text-muted-foreground">
                     Please add either a mobile number or email so we can reply. We use your details only to respond to your enquiry.

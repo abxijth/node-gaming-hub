@@ -26,7 +26,7 @@ interface ContactMessage {
 
 const STATUS_TONE: Record<string, string> = {
   new: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
-  read: 'border-cyan-500/30 bg-cyan-500/15 text-cyan-300',
+  read: 'border-border bg-muted text-muted-foreground',
   closed: 'border-zinc-500/30 bg-zinc-500/15 text-zinc-300',
 };
 
@@ -38,6 +38,7 @@ export function MessagesPage() {
 
   const messagesQuery = useQuery({
     queryKey: ['admin-contact-messages'],
+    refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('contact_messages')
@@ -91,8 +92,8 @@ export function MessagesPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Messages"
-        description="Enquiries sent from the Contact page. Mark them as read or closed once handled."
+        title="Inbox"
+        description="Contact enquiries from the website."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => void messagesQuery.refetch()} disabled={messagesQuery.isFetching}>
@@ -105,13 +106,13 @@ export function MessagesPage() {
         }
       />
 
-      <div className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search name, phone, email or message…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-9" aria-label="Search enquiries" placeholder="Search name, phone, email or message…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="sm:w-40">
+          <SelectTrigger className="sm:w-40" aria-label="Message status">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -127,7 +128,7 @@ export function MessagesPage() {
       {messagesQuery.isError && <ErrorBlock message={friendlyError(messagesQuery.error)} onRetry={() => void messagesQuery.refetch()} />}
 
       {messagesQuery.data && (filtered.length === 0 ? (
-        <EmptyBlock title="No messages found" description="New contact form submissions will appear here." />
+        <EmptyBlock title={search || statusFilter !== 'all' ? 'No matching enquiries' : 'Your inbox is clear'} />
       ) : (
         <div className="surface overflow-hidden">
           <Table>
@@ -171,7 +172,7 @@ export function MessagesPage() {
       <p className="text-xs text-muted-foreground">Showing {filtered.length} message{filtered.length === 1 ? '' : 's'}.</p>
 
       <Dialog open={Boolean(viewing)} onOpenChange={(open) => !open && setViewing(null)}>
-        <DialogContent>
+           <DialogContent className="admin-workspace">
           <DialogHeader>
             <DialogTitle>{viewing?.subject || 'Contact message'}</DialogTitle>
             <DialogDescription>
@@ -183,7 +184,9 @@ export function MessagesPage() {
               <p className="whitespace-pre-wrap rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 text-sm leading-relaxed">
                 {viewing.message}
               </p>
-              <div className="flex flex-wrap gap-2">
+               <div className="flex flex-wrap gap-2">
+                 {viewing.email && <Button size="sm" asChild><a href={`mailto:${viewing.email}`}>Reply by email</a></Button>}
+                 {viewing.phone && <Button size="sm" variant="outline" asChild><a href={`tel:${viewing.phone}`}>Call customer</a></Button>}
                 <Button size="sm" variant="outline" onClick={() => void updateStatus(viewing.id, 'read')} disabled={viewing.status === 'read'}>
                   Mark as read
                 </Button>

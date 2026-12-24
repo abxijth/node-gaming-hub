@@ -11,8 +11,6 @@ const BookingSuccessPage = lazy(() =>
   import('@/pages/BookingSuccessPage').then((m) => ({ default: m.BookingSuccessPage })),
 );
 const ContactPage = lazy(() => import('@/pages/ContactPage').then((m) => ({ default: m.ContactPage })));
-const EventsPage = lazy(() => import('@/pages/EventsPage').then((m) => ({ default: m.EventsPage })));
-const GalleryPage = lazy(() => import('@/pages/GalleryPage').then((m) => ({ default: m.GalleryPage })));
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
 const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default: m.LegalPage })));
 const MembershipPage = lazy(() => import('@/pages/MembershipPage').then((m) => ({ default: m.MembershipPage })));
@@ -28,12 +26,6 @@ const CalendarPage = lazy(() => import('@/pages/admin/CalendarPage').then((m) =>
 const ContentPage = lazy(() => import('@/pages/admin/ContentPage').then((m) => ({ default: m.ContentPage })));
 const CustomersPage = lazy(() => import('@/pages/admin/CustomersPage').then((m) => ({ default: m.CustomersPage })));
 const DashboardPage = lazy(() => import('@/pages/admin/DashboardPage').then((m) => ({ default: m.DashboardPage })));
-const EventsAdminPage = lazy(() =>
-  import('@/pages/admin/EventsAdminPage').then((m) => ({ default: m.EventsAdminPage })),
-);
-const GalleryAdminPage = lazy(() =>
-  import('@/pages/admin/GalleryAdminPage').then((m) => ({ default: m.GalleryAdminPage })),
-);
 const HoursSettingsPage = lazy(() =>
   import('@/pages/admin/HoursSettingsPage').then((m) => ({ default: m.HoursSettingsPage })),
 );
@@ -85,8 +77,6 @@ export default function App() {
                 <Route path="/booking" element={<BookingPage />} />
                 <Route path="/booking/success" element={<BookingSuccessPage />} />
                 <Route path="/membership" element={<MembershipPage />} />
-                <Route path="/events" element={<EventsPage />} />
-                <Route path="/gallery" element={<GalleryPage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/privacy" element={<LegalPage type="privacy_policy" />} />
                 <Route path="/terms" element={<LegalPage type="booking_terms" />} />
@@ -124,22 +114,6 @@ export default function App() {
                   element={
                     <RequireOwner>
                       <ContentPage />
-                    </RequireOwner>
-                  }
-                />
-                <Route
-                  path="gallery"
-                  element={
-                    <RequireOwner>
-                      <GalleryAdminPage />
-                    </RequireOwner>
-                  }
-                />
-                <Route
-                  path="events"
-                  element={
-                    <RequireOwner>
-                      <EventsAdminPage />
                     </RequireOwner>
                   }
                 />

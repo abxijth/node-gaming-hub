@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/admin/ui';
 import { useSiteData } from '@/hooks/useSiteData';
 import { friendlyError, todayIst } from '@/lib/admin';
@@ -10,6 +13,7 @@ import { addDaysToDateKey, dateKeyToLong, dayOfWeekForDateKey, formatIstTime, mi
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { BookingStatus } from '@/lib/types';
+import { BookingDialogs } from './BookingsPage';
 
 interface CalendarBooking {
   id: string;
@@ -43,7 +47,7 @@ function parseRange(range: string): [number, number] {
 
 const STATUS_BLOCK: Record<string, string> = {
   pending: 'border-amber-400/50 bg-amber-500/20 text-amber-100',
-  confirmed: 'border-cyan-400/50 bg-cyan-500/20 text-cyan-100',
+  confirmed: 'border-primary/60 bg-accent text-accent-foreground',
   checked_in: 'border-violet-400/60 bg-violet-500/25 text-violet-100',
   completed: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-100',
 };
@@ -52,6 +56,7 @@ export function CalendarPage() {
   const { data: site } = useSiteData();
   const [dateKey, setDateKey] = useState(() => todayIst());
   const [zoom, setZoom] = useState(false);
+  const [bookingId, setBookingId] = useState<string | null>(null);
 
   const dayBounds = useMemo(() => {
     const start = new Date(`${dateKey}T00:00:00+05:30`);
@@ -87,8 +92,7 @@ export function CalendarPage() {
         .from('closures')
         .select('id, title, time_range, resource_id, zone_id')
         .eq('is_active', true)
-        .lt('time_range', dayBounds.end.toISOString())
-        .gt('time_range', dayBounds.start.toISOString());
+        .overlaps('time_range', `[${dayBounds.start.toISOString()},${dayBounds.end.toISOString()})`);
       if (error) throw error;
       return (data ?? []) as unknown as CalendarClosure[];
     },
@@ -113,7 +117,7 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Resource calendar"
+        title="Calendar"
         description="See every station’s sessions across the day. Each booking block is linked to its booking record."
         actions={
           <Button variant="outline" size="sm" onClick={() => void bookingsQuery.refetch()} disabled={bookingsQuery.isFetching}>
@@ -122,13 +126,13 @@ export function CalendarPage() {
         }
       />
 
-      <div className="surface flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex items-center gap-2">
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setDateKey(addDaysToDateKey(dateKey, -1))} aria-label="Previous day">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <div className="min-w-[190px] text-center">
-            <p className="font-display font-semibold">{dateKeyToLong(dateKey)}</p>
+          <div className="min-w-32 text-center sm:min-w-44">
+            <p className="text-sm font-semibold">{dateKeyToLong(dateKey)}</p>
             <p className="text-xs text-muted-foreground">Times in IST</p>
           </div>
           <Button variant="outline" size="icon" onClick={() => setDateKey(addDaysToDateKey(dateKey, 1))} aria-label="Next day">
@@ -140,19 +144,19 @@ export function CalendarPage() {
             </Button>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <input
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
             type="date"
             value={dateKey}
             onChange={(e) => e.target.value && setDateKey(e.target.value)}
-            className="h-9 rounded-lg border border-white/10 bg-background/60 px-3 text-sm [color-scheme:dark]"
+            className="w-auto"
             aria-label="Jump to date"
           />
           <Button variant="outline" size="sm" onClick={() => setZoom((z) => !z)}>
             {zoom ? 'Compact view' : 'Zoom in'}
           </Button>
         </div>
-      </div>
+      </Card>
 
       {hours?.is_closed && (
         <div className="surface border-amber-500/25 p-4 text-sm text-amber-100">
@@ -174,11 +178,11 @@ export function CalendarPage() {
       {site && !bookingsQuery.isLoading && (
         <>
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-amber-400/50 bg-amber-500/20" /> Pending</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-cyan-400/50 bg-cyan-500/20" /> Confirmed</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-violet-400/60 bg-violet-500/25" /> Checked in</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-emerald-400/40 bg-emerald-500/15" /> Completed</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-rose-400/50 bg-rose-500/15" /> Closure</span>
+            <Badge variant="outline" className={STATUS_BLOCK.pending}>Pending</Badge>
+            <Badge variant="outline" className={STATUS_BLOCK.confirmed}>Confirmed</Badge>
+            <Badge variant="outline" className={STATUS_BLOCK.checked_in}>Checked in</Badge>
+            <Badge variant="outline" className={STATUS_BLOCK.completed}>Completed</Badge>
+            <Badge variant="outline" className="border-rose-400/50 bg-rose-500/15 text-rose-200">Closure</Badge>
           </div>
 
           {zones.length === 0 && <EmptyBlock title="No active zones" description="Add zones and resources to see the calendar." />}
@@ -251,7 +255,7 @@ export function CalendarPage() {
                                 return (
                                   <div
                                     key={closure.id}
-                                    className="absolute top-2 h-[42px] overflow-hidden rounded-lg border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-[10px] text-rose-100"
+                                     className="absolute top-2 h-[42px] overflow-hidden rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-xs text-rose-100"
                                     style={{ left, width }}
                                     title={`Closure: ${closure.title}`}
                                   >
@@ -265,11 +269,12 @@ export function CalendarPage() {
                                 const left = (startMin / trackMinutes) * trackWidth;
                                 const width = Math.max(((endMin - startMin) / trackMinutes) * trackWidth, 10);
                                 return (
-                                  <Link
-                                    key={booking.id}
-                                    to={`/admin/bookings?date=${dateKey}&status=all`}
-                                    className={cn(
-                                      'absolute top-2 flex h-[42px] flex-col justify-center overflow-hidden rounded-lg border px-2 py-1 text-[10px] leading-tight transition-opacity hover:opacity-85',
+                                   <button
+                                     key={booking.id}
+                                     type="button"
+                                     onClick={() => setBookingId(booking.id)}
+                                     className={cn(
+                                       'absolute top-2 flex h-[42px] flex-col justify-center overflow-hidden rounded-md border px-2 py-1 text-left text-xs leading-tight hover:opacity-85',
                                       STATUS_BLOCK[booking.status] ?? 'border-white/20 bg-white/10 text-foreground',
                                     )}
                                     style={{ left, width }}
@@ -279,7 +284,7 @@ export function CalendarPage() {
                                     <span className="truncate opacity-80">
                                       {formatIstTime(booking.starts_at)} · {booking.players}p · {booking.reference}
                                     </span>
-                                  </Link>
+                                   </button>
                                 );
                               })}
                             </div>
@@ -294,6 +299,7 @@ export function CalendarPage() {
           })}
         </>
       )}
+      <BookingDialogs bookingId={bookingId} onClose={() => setBookingId(null)} />
     </div>
   );
 }

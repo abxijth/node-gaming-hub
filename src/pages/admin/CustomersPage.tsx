@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Loader2, Pencil, RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,7 @@ export function CustomersPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Customers"
-        description="Everyone who has booked, held a membership or been added at the desk. Customers are created automatically when a booking or membership is made."
+        description="Find a customer and open their bookings or payment records."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => void customersQuery.refetch()} disabled={customersQuery.isFetching}>
@@ -106,11 +107,9 @@ export function CustomersPage() {
         }
       />
 
-      <div className="surface p-4">
-        <div className="relative max-w-md">
+      <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search name, phone, email or notes…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+          <Input className="pl-9" aria-label="Find a customer" placeholder="Search name, phone, email or notes…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {customersQuery.isLoading && <LoadingBlock label="Loading customers…" />}
@@ -135,7 +134,7 @@ export function CustomersPage() {
               <TableBody>
                 {filtered.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="font-medium">{row.name}</TableCell>
+                     <TableCell><button type="button" className="text-left font-medium hover:underline" onClick={() => openEdit(row)}>{row.name}</button></TableCell>
                     <TableCell className="whitespace-nowrap">{row.phone ?? '—'}</TableCell>
                     <TableCell>{row.email ?? '—'}</TableCell>
                     <TableCell className="max-w-[240px]">
@@ -159,11 +158,15 @@ export function CustomersPage() {
       <p className="text-xs text-muted-foreground">Showing {filtered.length} customer{filtered.length === 1 ? '' : 's'}.</p>
 
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent>
+         <DialogContent className="admin-workspace">
           <DialogHeader>
-            <DialogTitle>Edit customer</DialogTitle>
+             <DialogTitle>{editing?.name ?? 'Customer'}</DialogTitle>
             <DialogDescription>{editing?.phone ?? ''}</DialogDescription>
-          </DialogHeader>
+           </DialogHeader>
+           {editing && <div className="flex flex-wrap gap-2 border-b pb-3">
+             <Button asChild size="sm" variant="outline"><Link to={`/admin/bookings?view=all&q=${encodeURIComponent(editing.phone || editing.name)}`}>Booking history</Link></Button>
+             <Button asChild size="sm" variant="outline"><Link to={`/admin/payments?view=history&q=${encodeURIComponent(editing.phone || editing.name)}`}>Payment history</Link></Button>
+           </div>}
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="cu-name">Name</Label>

@@ -1,18 +1,14 @@
 import { Link } from 'react-router-dom';
-import { Gamepad2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function Brand({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function Brand({ className }: { className?: string }) {
   return (
-    <Link to="/" className={cn('group inline-flex items-center gap-2.5', className)} aria-label="Node Gaming Hub home">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-violet-300 ring-1 ring-primary/30 transition-colors group-hover:bg-primary/25">
-        <Gamepad2 className="h-5 w-5" />
+    <Link to="/" className={cn('inline-flex shrink-0 items-center gap-2.5', className)} aria-label="Node Gaming Hub home">
+      <span className="grid size-9 place-items-center rounded-sm bg-primary text-primary-foreground" aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="size-6" fill="currentColor">
+          <path d="M4 19V5h3.5l9 9V5H20v14h-3.5l-9-9v9Z" />
+        </svg>
       </span>
-      {!compact && (
-        <span className="font-display text-[15px] font-bold tracking-[0.12em] text-foreground">
-          NODE<span className="text-secondary">//</span>GAMING HUB
-        </span>
-      )}
     </Link>
   );
 }

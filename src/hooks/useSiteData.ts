@@ -3,12 +3,10 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { settingsMapFromRows } from '@/lib/content';
 import type {
   ContentMap,
-  GalleryItem,
   OpeningHourRow,
   Plan,
   Promotion,
   SettingsMap,
-  SiteEvent,
   Zone,
   ZoneDuration,
   Resource,
@@ -20,8 +18,6 @@ export interface SiteData {
   zones: Zone[];
   plans: Plan[];
   promotions: Promotion[];
-  events: SiteEvent[];
-  gallery: GalleryItem[];
   openingHours: OpeningHourRow[];
 }
 
@@ -38,8 +34,6 @@ export async function fetchSiteData(): Promise<SiteData> {
     resourcesRes,
     plansRes,
     promotionsRes,
-    eventsRes,
-    galleryRes,
     hoursRes,
   ] = await Promise.all([
       supabase.from('settings').select('key, value'),
@@ -49,17 +43,6 @@ export async function fetchSiteData(): Promise<SiteData> {
       supabase.from('resources').select('id, zone_id, code, name').eq('is_active', true).order('sort_order', { ascending: true }),
       supabase.from('plans').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
       supabase.from('promotions').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
-      supabase
-        .from('events')
-        .select('*')
-        .eq('status', 'published')
-        .order('starts_at', { ascending: true }),
-      supabase
-        .from('gallery_items')
-        .select('*')
-        .eq('is_published', true)
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: false }),
       supabase.from('opening_hours').select('*').order('day_of_week', { ascending: true }),
     ]);
 
@@ -71,8 +54,6 @@ export async function fetchSiteData(): Promise<SiteData> {
     resourcesRes.error,
     plansRes.error,
     promotionsRes.error,
-    eventsRes.error,
-    galleryRes.error,
     hoursRes.error,
   ].find(Boolean);
   if (firstError) {
@@ -106,8 +87,6 @@ export async function fetchSiteData(): Promise<SiteData> {
         ? promo.days_of_week.map((day) => Number(day))
         : promo.days_of_week,
     })),
-    events: (eventsRes.data ?? []) as SiteEvent[],
-    gallery: (galleryRes.data ?? []) as GalleryItem[],
     openingHours: (hoursRes.data ?? []) as OpeningHourRow[],
   };
 }

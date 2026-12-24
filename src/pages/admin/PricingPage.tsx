@@ -465,7 +465,7 @@ export function PricingPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Pricing & offers"
+        title="Rates & offers"
         description="Set session prices per zone and configure automatic discounts. Prices entered here are the single source of truth used by the booking engine."
         actions={
           <Button variant="outline" size="sm" onClick={() => void pricingQuery.refetch()} disabled={pricingQuery.isFetching}>
@@ -514,7 +514,7 @@ export function PricingPage() {
             </div>
 
             {!selectedZone ? (
-              <EmptyBlock title="No zones yet" description="Create a zone first under Zones & resources." />
+              <EmptyBlock title="No experiences yet" description="Create an experience under Settings → Equipment." />
             ) : zoneDurations.length === 0 ? (
               <EmptyBlock title="No session pricing yet" description={`Add at least one session length for ${selectedZone.name} so it can be booked.`} />
             ) : (

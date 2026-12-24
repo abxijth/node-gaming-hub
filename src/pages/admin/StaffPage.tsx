@@ -343,7 +343,7 @@ export function StaffPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Staff management"
+        title="Staff access"
         description="Create owner and staff logins, reset passwords and deactivate access. Staff accounts can manage operations but cannot change configuration, pricing or staff."
         actions={
           <>
@@ -400,7 +400,7 @@ export function StaffPage() {
                     <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize ${
                       profile.role === 'owner'
                         ? 'border-primary/30 bg-primary/15 text-violet-200'
-                        : 'border-secondary/30 bg-secondary/10 text-cyan-200'
+                        : 'border-border bg-muted text-muted-foreground'
                     }`}>
                       {profile.role === 'owner' && <ShieldCheck className="h-3 w-3" />}
                       {profile.role}
