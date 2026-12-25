@@ -7,6 +7,11 @@ export interface Env {
   TURNSTILE_SECRET_KEY?: string;
   DEV_BYPASS_CAPTCHA?: string;
   ENVIRONMENT?: string;
+  SMS_ENABLED?: string;
+  MSG91_AUTH_KEY?: string;
+  MSG91_SENDER_ID?: string;
+  MSG91_FLOW_PAY_AT_VENUE?: string;
+  MSG91_FLOW_UPI?: string;
 }
 
 export interface FunctionContext {

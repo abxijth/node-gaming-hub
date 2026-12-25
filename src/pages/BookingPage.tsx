@@ -218,6 +218,7 @@ export function BookingPage() {
       phone: '',
       email: '',
       payment_method: 'pay_at_venue',
+      sms_opt_in: false,
       membership_code: '',
       customer_notes: '',
     },
@@ -240,6 +241,7 @@ export function BookingPage() {
         phone: values.phone,
         email: values.email ?? '',
         payment_method: values.payment_method,
+        sms_opt_in: values.sms_opt_in,
         membership_code: extraControllers ? '' : values.membership_code ?? '',
         customer_notes: values.customer_notes ?? '',
         idempotency_key: idempotencyKeyRef.current,
@@ -688,6 +690,14 @@ export function BookingPage() {
                       We&apos;ll validate your member code with your mobile number. If valid, this session is settled using
                       membership hours (no cash payment due now).
                     </div>
+                  )}
+
+                  {!membershipCode?.trim() && (
+                    <label className="flex items-start gap-3 text-sm text-muted-foreground">
+                      <input type="checkbox" className="mt-1 accent-violet-500" disabled={step !== 3} {...register('sms_opt_in')} />
+                      <span>Send my booking reference and payment instructions by SMS to the mobile number above, if SMS is enabled.
+                        This is optional; the booking details are always shown on the next page. SMS delivery is not guaranteed.</span>
+                    </label>
                   )}
 
                   <div className="space-y-2">

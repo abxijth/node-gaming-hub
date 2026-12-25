@@ -222,6 +222,43 @@ beforeEach(async () => {
   await resetOperationalData();
 });
 
+describe('booking SMS consent and idempotency', () => {
+  it('queues the approved payment method only with explicit consent, once per online booking', async () => {
+    const venuePayload = bookingPayload({ sms_opt_in: true });
+    const venue = await createOnlineBooking(venuePayload);
+    expect(venue.payment_method).toBe('pay_at_venue');
+    await createOnlineBooking(venuePayload); // same idempotency key, no second SMS
+    const upi = await createOnlineBooking(bookingPayload({
+      payment_method: 'upi', sms_opt_in: true, starts_at: futureSlot(3),
+    }));
+    const optOut = await createOnlineBooking(bookingPayload({
+      sms_opt_in: false, starts_at: futureSlot(4),
+    }));
+    const jobs = (await pool.query(
+      'select booking_id, phone, payment_method, status from booking_sms_notifications order by payment_method',
+    )).rows;
+    expect(jobs).toHaveLength(2);
+    expect(jobs).toContainEqual({
+      booking_id: venue.id, phone: '9876543210', payment_method: 'pay_at_venue', status: 'queued',
+    });
+    expect(jobs).toContainEqual({
+      booking_id: upi.id, phone: '9876543210', payment_method: 'upi', status: 'queued',
+    });
+    expect(jobs.some((job) => job.booking_id === optOut.id)).toBe(false);
+  });
+
+  it('does not expose the SMS outbox to customers or staff', async () => {
+    await createOnlineBooking(bookingPayload({ sms_opt_in: true }));
+    for (const role of ['anon', 'authenticated'] as const) {
+      await expectDbError(runAs(role, role === 'authenticated' ? STAFF_ID : null,
+        (client) => client.query('select * from booking_sms_notifications')), 'permission denied');
+    }
+    const serviceResult = await runAs('service_role', null,
+      (client) => client.query('select count(*)::int as count from booking_sms_notifications'));
+    expect(serviceResult.rows[0].count).toBe(1);
+  });
+});
+
 describe('game catalogue pricing', () => {
   const gameId = 'fd4817d2-83b8-445a-9503-720367483601';
   const fixture = () => fs.readFileSync(path.resolve('supabase/fixtures/lounge_pricing.sql'), 'utf8');

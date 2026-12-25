@@ -65,6 +65,9 @@ Go to **Bookings**. You can search by reference, name, phone or zone and filter 
 
 ## 4. Payments
 
+### Booking SMS
+When the optional paid SMS integration has been approved and enabled by the technical administrator, customers who **tick the SMS box** get their booking reference on the mobile number they entered. Pay-at-venue and UPI requests use different messages. Both explicitly say the slot is a **temporary hold**, not a confirmed booking or payment receipt. Membership and opt-out bookings receive no SMS. The booking page and booking-status lookup still work if SMS fails. Never assume provider acceptance proves delivery; ask the technical administrator to check MSG91 reports if a customer did not receive a message.
+
 The hub accepts **pay at the venue** or **direct UPI** (when a UPI ID is configured). There is no online payment gateway and no automatic UPI verification.
 
 ### At the venue

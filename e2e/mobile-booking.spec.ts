@@ -79,6 +79,7 @@ test.describe('mobile booking journey', () => {
 
     await page.locator('#bk-name').fill('Asha Rao');
     await page.locator('#bk-phone').fill('9876543210');
+    await page.getByRole('checkbox', { name: /Send my booking reference and payment instructions by SMS/ }).check();
     await expect(submit).toBeEnabled();
     await submit.click();
 
@@ -98,6 +99,7 @@ test.describe('mobile booking journey', () => {
     expect(request.duration_id).toBe(DURATION_IDS.console60);
     expect(request.players).toBe(2);
     expect(request.payment_method).toBe('pay_at_venue');
+    expect(request.sms_opt_in).toBe(true);
     expect(request.turnstile_token).toBe('dev-bypass-token');
     expect(request.idempotency_key).toMatch(/^bk_/);
     expect(request.name).toBe('Asha Rao');
@@ -132,11 +134,14 @@ test.describe('mobile booking journey', () => {
     await chooseSlotAndDetails(page);
 
     await page.getByRole('radio', { name: /Pay via UPI/ }).check();
+    await page.getByRole('checkbox', { name: /Send my booking reference and payment instructions by SMS/ }).check();
     const submit = page.getByRole('button', { name: 'Reserve my slot' });
     await expect(submit).toBeEnabled();
     await submit.click();
 
     await expect(page).toHaveURL(/\/booking\/success\?ref=NGH-E2E123$/);
+    expect(state.bookingRequests[0].sms_opt_in).toBe(true);
+    expect(state.bookingRequests[0].payment_method).toBe('upi');
     await expect(page.getByText('Pay ₹150 via UPI')).toBeVisible();
     await expect(page.getByText('nodegaminghub@upi')).toBeVisible();
     await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();

@@ -6,7 +6,7 @@ This guide covers a production deployment using only free-tier services:
 - **Database, Auth, Storage:** Supabase (Postgres, Auth, Storage)
 - **Bot protection:** Cloudflare Turnstile
 
-The app is a guest-booking site plus an owner/staff admin console. No paid APIs, SMS/WhatsApp APIs, or payment gateways are required.
+The app is a guest-booking site plus an owner/staff admin console. Payment gateways are not required. **Optional booking SMS uses a paid MSG91 account** when explicitly enabled.
 
 ---
 
@@ -53,6 +53,7 @@ The database is defined by version-controlled SQL in `supabase/migrations/`:
 15. `20261225131058_showcase_media.sql` — photo and video support for the public Showcase.
 16. `20261225131756_showcase_optional_title.sql` — allow Showcase uploads without a title.
 17. `20261225150202_manual_upi_safeguards.sql` — unique active UTRs, bounded UPI verification holds and atomic confirmation on manual verification. Check for duplicate historical UTRs before applying; resolve any found, never delete a payment silently.
+18. `20261225155323_booking_sms_notifications.sql` — service-only, consented booking SMS outbox; one notification per online booking.
 
 **Option A — Supabase CLI (recommended):**
 
@@ -174,6 +175,20 @@ Both `expire_pending_bookings()` and `expire_memberships()` are granted to `serv
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key | **Secret**; server-only |
 | `TURNSTILE_SECRET_KEY` | Turnstile secret key | **Secret** |
 | `ENVIRONMENT` | `production` | Ensures CAPTCHA bypass is disabled |
+| `SMS_ENABLED` | `true` only after approval | Defaults off; explicitly enables paid MSG91 requests |
+| `MSG91_AUTH_KEY` | MSG91 API key | **Secret**; server-only |
+| `MSG91_SENDER_ID` | Approved DLT sender/header | Server-only; match both flows |
+| `MSG91_FLOW_PAY_AT_VENUE` | Approved MSG91 Flow ID | Pay-at-venue booking request text |
+| `MSG91_FLOW_UPI` | Approved MSG91 Flow ID | UPI booking request text |
+
+### Booking SMS activation
+
+1. Register the business as a Principal Entity on an Indian DLT portal, obtain the approved sender/header, and register **both service-message templates** exactly as in `functions/_lib/sms.ts` (`##VAR1##` is the booking reference). Configure the corresponding two MSG91 SMS Flows with that registered DLT template/header and the `VAR1` variable. Confirm pricing, credits, taxes and a provider-side daily spend/volume cap before activation.
+2. Set the five `MSG91_*` / `SMS_ENABLED` runtime variables in Cloudflare Pages **Production** only after approvals. Never set the API key as `VITE_*` or commit it. Keep SMS disabled for Preview to avoid sending to test numbers.
+3. Make one consented pay-at-venue booking and one consented UPI booking using owned test numbers; verify the text and delivery report inside MSG91. Requests are **pending holds**, never payment receipts or confirmations. A booking without SMS opt-in, or with a membership, sends no SMS.
+4. Monitor attempts using a **read-only service/admin SQL query**: `select status, failure_code, count(*) from booking_sms_notifications group by 1,2 order by 1,2;` and check MSG91 delivery reports. `accepted` means MSG91 accepted the request, **not** that the customer received it. No automatic retry is made on failure or unknown delivery; reconcile in MSG91 before manually deciding whether to contact a customer. Booking remains valid even when SMS fails. Sending is capped at 100 SMS attempts per UTC day (a rate-limit failure skips SMS without blocking the booking). Do not replay old `queued` notifications after enabling the provider; only fresh bookings trigger sends.
+
+These messages cost money (including potentially multiple SMS units if the approved template exceeds one segment). The booking page and status lookup remain the source of truth even if the SMS is delayed or undelivered.
 
 Set variables for the **Production** environment (and separately for **Preview** if you use preview deployments — use a preview Turnstile site key and consider a separate Supabase project or read-only preview setup).
 
