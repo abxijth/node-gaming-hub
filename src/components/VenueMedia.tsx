@@ -37,9 +37,9 @@ export function VenuePhoto({ scene, title, src, className }: {
   className?: string;
 }) {
   return (
-    <figure className={cn('flex min-h-40 w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-card', className)}>
-      <div className="relative min-h-0 flex-1">
-        {src ? <img src={src} alt={title} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+    <figure className={cn('flex w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-card', className)}>
+      <div className="relative aspect-video w-full overflow-hidden bg-black/40">
+        {src ? <img src={src} alt={title} loading="lazy" decoding="async" className="absolute inset-0 size-full object-contain" />
           : <MediaPlaceholder scene={scene} kind="Photo" />}
       </div>
       <figcaption className="border-t px-3 py-2.5 text-sm font-medium sm:px-4">{title}</figcaption>
@@ -73,7 +73,7 @@ export function SetupWalkthrough({ scene, title, photoUrl, videoUrl }: {
             }
           }}
           onPointerLeave={stopPreview}>
-          {photoUrl ? <img src={photoUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+          {photoUrl ? <img src={photoUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-contain" />
             : <MediaPlaceholder scene={scene} kind="Photo" />}
           {previewing && videoUrl && (
             <video src={videoUrl} muted autoPlay loop playsInline aria-hidden="true" onPlaying={() => setPlaying(true)}

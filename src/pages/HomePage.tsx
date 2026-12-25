@@ -62,11 +62,11 @@ export function HomePage() {
             </div>
             <Button asChild><Link to="/booking">Book a session <ArrowUpRight aria-hidden="true" /></Link></Button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr] lg:grid-rows-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <VenuePhoto scene="room" title="A wide look at the lounge" src={venuePhotos.lounge}
-              className="aspect-[3/2] sm:col-span-2 sm:aspect-[2/1] lg:col-span-1 lg:row-span-2 lg:aspect-auto" />
-            <VenuePhoto scene="playstation" title="PlayStation area" src={venuePhotos.playstation} className="aspect-video lg:aspect-[2.3/1]" />
-            <VenuePhoto scene="racing" title="Sim racing rig" src={venuePhotos.racing} className="aspect-video lg:aspect-[2.3/1]" />
+              className="sm:col-span-2 lg:col-span-1" />
+            <VenuePhoto scene="playstation" title="PlayStation area" src={venuePhotos.playstation} />
+            <VenuePhoto scene="racing" title="Sim racing rig" src={venuePhotos.racing} />
           </div>
         </div>
       </section>

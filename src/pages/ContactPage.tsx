@@ -81,7 +81,7 @@ export function ContactPage() {
                 {directions && <Button size="sm" variant="outline" asChild>
                   <a href={directions} target="_blank" rel="noreferrer">Get directions <ArrowUpRight aria-hidden="true" /></a>
                 </Button>}
-                <VenuePhoto scene="entrance" title="What to look for when you arrive" className="aspect-[2/1]" />
+                <VenuePhoto scene="entrance" title="What to look for when you arrive" />
                 {hourRows.length > 0 && <h3 className="pt-3 font-semibold">Opening hours</h3>}
                 <dl className="divide-y">
                   {hourRows.map(({ label, value }) => (

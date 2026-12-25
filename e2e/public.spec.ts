@@ -36,6 +36,9 @@ test.describe('public website smoke', () => {
       const image = venue.getByRole('img', { name });
       await image.scrollIntoViewIfNeeded();
       await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await expect(image).toHaveCSS('object-fit', 'contain');
+      const box = await image.boundingBox();
+      expect(box!.width / box!.height).toBeCloseTo(16 / 9, 1);
     }
     await expect(venue.getByText('Photo placeholder')).toHaveCount(0);
 
@@ -44,6 +47,9 @@ test.describe('public website smoke', () => {
       const image = page.getByRole('button', { name }).locator('img');
       await image.scrollIntoViewIfNeeded();
       await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await expect(image).toHaveCSS('object-fit', 'contain');
+      const box = await image.boundingBox();
+      expect(box!.width / box!.height).toBeCloseTo(16 / 9, 1);
     }
     await expect(page.getByText('Photo placeholder')).toHaveCount(0);
   });
