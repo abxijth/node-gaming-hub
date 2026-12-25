@@ -14,6 +14,7 @@ const ContactPage = lazy(() => import('@/pages/ContactPage').then((m) => ({ defa
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
 const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default: m.LegalPage })));
 const MembershipPage = lazy(() => import('@/pages/MembershipPage').then((m) => ({ default: m.MembershipPage })));
+const ShowcasePage = lazy(() => import('@/pages/ShowcasePage').then((m) => ({ default: m.ShowcasePage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const ZonesPage = lazy(() => import('@/pages/ZonesPage').then((m) => ({ default: m.ZonesPage })));
 const GamesPage = lazy(() => import('@/pages/GamesPage').then((m) => ({ default: m.GamesPage })));
@@ -37,6 +38,7 @@ const MembershipsPage = lazy(() =>
 const MessagesPage = lazy(() => import('@/pages/admin/MessagesPage').then((m) => ({ default: m.MessagesPage })));
 const PaymentsPage = lazy(() => import('@/pages/admin/PaymentsPage').then((m) => ({ default: m.PaymentsPage })));
 const PricingPage = lazy(() => import('@/pages/admin/PricingPage').then((m) => ({ default: m.PricingPage })));
+const ShowcaseAdminPage = lazy(() => import('@/pages/admin/ShowcaseAdminPage').then((m) => ({ default: m.ShowcaseAdminPage })));
 const StaffPage = lazy(() => import('@/pages/admin/StaffPage').then((m) => ({ default: m.StaffPage })));
 const ZonesResourcesPage = lazy(() =>
   import('@/pages/admin/ZonesResourcesPage').then((m) => ({ default: m.ZonesResourcesPage })),
@@ -80,6 +82,7 @@ export default function App() {
                 <Route path="/booking" element={<BookingPage />} />
                 <Route path="/booking/success" element={<BookingSuccessPage />} />
                 <Route path="/membership" element={<MembershipPage />} />
+                <Route path="/showcase" element={<ShowcasePage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/privacy" element={<LegalPage type="privacy_policy" />} />
                 <Route path="/terms" element={<LegalPage type="booking_terms" />} />
@@ -97,6 +100,7 @@ export default function App() {
                 <Route path="payments" element={<PaymentsPage />} />
                 <Route path="messages" element={<MessagesPage />} />
                 <Route path="games" element={<RequireOwner><GamesAdminPage /></RequireOwner>} />
+                <Route path="showcase" element={<RequireOwner><ShowcaseAdminPage /></RequireOwner>} />
                 <Route
                   path="zones"
                   element={

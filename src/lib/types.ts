@@ -78,7 +78,8 @@ export interface GalleryItem {
   id: string;
   title: string;
   caption: string | null;
-  image_url: string;
+  image_url: string | null;
+  video_url: string | null;
   storage_path: string | null;
   category: string;
   sort_order: number;

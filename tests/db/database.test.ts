@@ -1457,6 +1457,43 @@ describe('permissions and row-level security', () => {
     }, { commit: false }), 'FORBIDDEN');
   });
 
+  it('publishes video-only Showcase items with owner-only writes', async () => {
+    const path = 'showcase/test.webm';
+    const url = `https://example.com/${path}`;
+
+    await expectDbError(runAs('authenticated', STAFF_ID, (client) =>
+      client.query("insert into gallery_items (title, video_url) values ('Walkthrough', $1)", [url]),
+    ), 'row-level security');
+    await expectDbError(runAs('authenticated', STAFF_ID, (client) =>
+      client.query("insert into storage.objects (bucket_id, name) values ('gallery', $1)", [path]),
+    ), 'row-level security');
+    await expectDbError(runAs('authenticated', OWNER_ID, (client) =>
+      client.query("insert into gallery_items (title) values ('Missing media')"),
+    ), 'gallery_item_has_media');
+
+    await runAs('authenticated', OWNER_ID, async (client) => {
+      await client.query("insert into storage.objects (bucket_id, name) values ('gallery', $1)", [path]);
+      await client.query(
+        "insert into gallery_items (title, video_url, storage_path) values ('Walkthrough', $1, $2)", [url, path],
+      );
+    });
+
+    const publicItems = await runAs('anon', null, (client) =>
+      client.query('select image_url, video_url from gallery_items'),
+    );
+    expect(publicItems.rows).toEqual([{ image_url: null, video_url: url }]);
+
+    const staffDelete = await runAs('authenticated', STAFF_ID, (client) =>
+      client.query('delete from gallery_items where storage_path = $1', [path]),
+    );
+    expect(staffDelete.rowCount).toBe(0);
+
+    await runAs('authenticated', OWNER_ID, async (client) => {
+      expect((await client.query('delete from gallery_items where storage_path = $1', [path])).rowCount).toBe(1);
+      expect((await client.query("delete from storage.objects where bucket_id = 'gallery' and name = $1", [path])).rowCount).toBe(1);
+    });
+  });
+
   it('restricts anonymous and non-admin reads to public active/published data', async () => {
     await insertCustomer();
     const booking = await createOnlineBooking(bookingPayload());

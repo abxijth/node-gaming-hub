@@ -6,8 +6,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/co
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataErrorState, EmptyState, PageHero } from '@/components/PublicLayout';
 import { ZoneIcon, zonePlayerLabel } from '@/components/ZoneCard';
+import { SetupWalkthrough } from '@/components/VenueMedia';
 import { useSiteData } from '@/hooks/useSiteData';
 import { gameDurations } from '@/lib/games';
+import { getSettingString } from '@/lib/content';
 import { formatDuration, formatPaise } from '@/lib/utils';
 
 export function ZonesPage() {
@@ -28,12 +30,13 @@ export function ZonesPage() {
         ) : !zones.length ? (
           <EmptyState title="No setups listed" description="Contact the lounge for availability." action={<Button asChild><Link to="/contact">Contact us</Link></Button>} />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {zones.map((zone) => {
               const rates = gameDurations(zone);
               const setupCount = zone.resources?.length ?? 0;
+              const scene = zone.slug === 'sim-racing' ? 'racing' : 'playstation';
               return (
-                <Card key={zone.id} id={zone.slug} className="flex scroll-mt-24 flex-col">
+                <Card key={zone.id} id={zone.slug} className="flex min-w-0 scroll-mt-24 flex-col">
                   <CardHeader>
                     <div className="mb-3 flex items-center justify-between">
                       <span className="grid size-11 place-items-center rounded-md bg-accent text-primary"><ZoneIcon slug={zone.slug} className="size-5" /></span>
@@ -43,6 +46,8 @@ export function ZonesPage() {
                     <CardDescription>{zone.tagline}</CardDescription>
                   </CardHeader>
                   <CardContent className="flex-1 space-y-4">
+                    <SetupWalkthrough scene={scene} title={zone.name} photoUrl={zone.image_url}
+                      videoUrl={getSettingString(data?.settings ?? {}, `${zone.slug}_walkthrough_url`)} />
                     <p className="text-sm text-muted-foreground">{zonePlayerLabel(zone)} · {zone.equipment}</p>
                     {rates.length ? (
                       <dl className="divide-y border-y">

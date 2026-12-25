@@ -29,6 +29,7 @@ const sections = [
     { path: '/admin/games', label: 'Games' },
     { path: '/admin/hours', label: 'Hours & rules' },
     { path: '/admin/content', label: 'Website' },
+    { path: '/admin/showcase', label: 'Showcase' },
     { path: '/admin/staff', label: 'Staff access' },
     { path: '/admin/audit', label: 'Audit log' },
   ] },

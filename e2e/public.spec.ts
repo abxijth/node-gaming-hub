@@ -17,7 +17,7 @@ test.describe('public website smoke', () => {
     await expect(logo).toHaveAttribute('href', '/');
     await expect(logo).toHaveText('');
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
-    await expect(nav.getByRole('link')).toHaveText(['Setups', 'Games', 'Memberships', 'Contact', 'Check booking status']);
+    await expect(nav.getByRole('link')).toHaveText(['Setups', 'Games', 'Memberships', 'Showcase', 'Contact', 'Check booking status']);
 
     const bookingLinks = page.locator('a[href="/booking"]');
     expect(await bookingLinks.count()).toBeGreaterThan(0);

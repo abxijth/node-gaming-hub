@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PageHero } from '@/components/PublicLayout';
 import { Turnstile } from '@/components/Turnstile';
+import { VenuePhoto } from '@/components/VenueMedia';
 import { useSiteData } from '@/hooks/useSiteData';
 import { apiPost } from '@/lib/api';
 import { getSettingString } from '@/lib/content';
@@ -71,8 +72,8 @@ export function ContactPage() {
       <PageHero title="Contact" subtitle="Find the lounge, check our hours, or ask us about a booking." />
 
       <section className="section">
-        <div className="container grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-          <div className="grid min-w-0 gap-4">
+        <div className="container grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <div className="grid min-w-0 grid-cols-1 gap-4">
             <Card>
               <CardHeader><h2 className="text-3xl font-bold">Visit {businessName}</h2></CardHeader>
               <CardContent className="space-y-3 text-sm">
@@ -80,6 +81,7 @@ export function ContactPage() {
                 {directions && <Button size="sm" variant="outline" asChild>
                   <a href={directions} target="_blank" rel="noreferrer">Get directions <ArrowUpRight aria-hidden="true" /></a>
                 </Button>}
+                <VenuePhoto scene="entrance" title="What to look for when you arrive" className="aspect-[2/1]" />
                 {hourRows.length > 0 && <h3 className="pt-3 font-semibold">Opening hours</h3>}
                 <dl className="divide-y">
                   {hourRows.map(({ label, value }) => (

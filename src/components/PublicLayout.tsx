@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { to: '/zones', label: 'Setups' },
   { to: '/games', label: 'Games' },
   { to: '/membership', label: 'Memberships' },
+  { to: '/showcase', label: 'Showcase' },
   { to: '/contact', label: 'Contact' },
   { to: '/booking/success', label: 'Check booking status' },
 ];
@@ -27,7 +28,7 @@ function Navbar() {
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
       <div className="container flex h-16 items-center gap-5 sm:gap-8">
         <Brand />
-        <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map(({ to, label }) => (
             <NavLink
               key={to}
@@ -47,11 +48,11 @@ function Navbar() {
           </Button>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button size="icon" variant="outline" className="md:hidden" aria-label="Open menu">
+              <Button size="icon" variant="outline" className="lg:hidden" aria-label="Open menu">
                 <Menu aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent className="md:hidden" aria-describedby={undefined}>
+            <SheetContent className="lg:hidden" aria-describedby={undefined}>
               <SheetTitle>Menu</SheetTitle>
               <nav aria-label="Mobile navigation" className="mt-6 grid gap-2">
                 {NAV_LINKS.map(({ to, label }) => (

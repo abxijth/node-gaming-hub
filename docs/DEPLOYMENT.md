@@ -50,6 +50,7 @@ The database is defined by version-controlled SQL in `supabase/migrations/`:
 12. `20261225075739_wikimedia_catalogue.sql` — Wikidata identifiers and Wikimedia Commons artwork credits.
 13. `20261225075740_ps5_controller_limit.sql` — cap the PS5 controller add-on at one.
 14. `20261225075743_lounge_player_capacity.sql` — one or two players per PlayStation booking, one driver per sim booking.
+15. `20261225131058_showcase_media.sql` — photo and video support for the public Showcase.
 
 **Option A — Supabase CLI (recommended):**
 
@@ -84,12 +85,7 @@ In Supabase Dashboard → Authentication:
 
 ### 2.4 Storage
 
-Migration `000500_storage.sql` creates the public `gallery` bucket with:
-- file size limit 5 MB
-- allowed types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`
-- public read, owner-only insert/update/delete policies
-
-This bucket is retained by the migrations. The current site does not need gallery uploads for launch.
+The public `gallery` bucket has a 25 MB storage limit and owner-only writes. From **Settings → Showcase**, owners can upload JPEG, PNG, WebP, or GIF photos up to 5 MB and MP4 or WebM videos up to 25 MB. Successful uploads publish immediately.
 
 ### 2.5 First owner account
 
