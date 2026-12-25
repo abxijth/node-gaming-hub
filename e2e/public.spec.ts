@@ -28,6 +28,26 @@ test.describe('public website smoke', () => {
     await expect(page.getByLabel('Mobile number')).toBeVisible();
   });
 
+  test('venue photos replace the lounge and setup placeholders', async ({ page }) => {
+    await page.goto('/');
+    const venue = page.getByRole('region', { name: 'Inside Node Gaming Hub' });
+    await expect(venue.getByRole('figure')).toHaveCount(3);
+    for (const name of ['A wide look at the lounge', 'PlayStation area', 'Sim racing rig']) {
+      const image = venue.getByRole('img', { name });
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+    await expect(venue.getByText('Photo placeholder')).toHaveCount(0);
+
+    await page.goto('/zones');
+    for (const name of ['PlayStation walkthrough', 'Sim racing walkthrough']) {
+      const image = page.getByRole('button', { name }).locator('img');
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+    await expect(page.getByText('Photo placeholder')).toHaveCount(0);
+  });
+
   test('zones page lists equipment and deep-links into booking', async ({ page }) => {
     await page.goto('/zones');
     await expect(page.getByRole('heading', { name: 'Our setups' })).toBeVisible();

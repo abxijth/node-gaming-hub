@@ -10,6 +10,7 @@ import { SetupWalkthrough } from '@/components/VenueMedia';
 import { useSiteData } from '@/hooks/useSiteData';
 import { gameDurations } from '@/lib/games';
 import { getSettingString } from '@/lib/content';
+import { setupPhoto } from '@/lib/venueMedia';
 import { formatDuration, formatPaise } from '@/lib/utils';
 
 export function ZonesPage() {
@@ -46,7 +47,7 @@ export function ZonesPage() {
                     <CardDescription>{zone.tagline}</CardDescription>
                   </CardHeader>
                   <CardContent className="flex-1 space-y-4">
-                    <SetupWalkthrough scene={scene} title={zone.name} photoUrl={zone.image_url}
+                    <SetupWalkthrough scene={scene} title={zone.name} photoUrl={setupPhoto(zone.slug, zone.image_url)}
                       videoUrl={getSettingString(data?.settings ?? {}, `${zone.slug}_walkthrough_url`)} />
                     <p className="text-sm text-muted-foreground">{zonePlayerLabel(zone)} · {zone.equipment}</p>
                     {rates.length ? (
