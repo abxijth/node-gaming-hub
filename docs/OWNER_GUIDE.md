@@ -65,19 +65,20 @@ Go to **Bookings**. You can search by reference, name, phone or zone and filter 
 
 ## 4. Payments
 
-The hub accepts **pay at the venue** or **direct UPI**. There is no online payment gateway and no automatic UPI verification.
+The hub accepts **pay at the venue** or **direct UPI** (when a UPI ID is configured). There is no online payment gateway and no automatic UPI verification.
 
 ### At the venue
 In the booking detail or **Payments**, record a payment: amount, method (cash/card/UPI/other), optional reference and note. The booking's paid amount and balance update automatically. Payments recorded at the desk are marked verified immediately because you took them.
 
 ### Direct UPI (manual verification)
-1. Customer chooses "Pay via UPI", pays your UPI ID shown on the success page, and submits their UTR/reference.
-2. The booking shows payment status **Pending verification** and appears in **Dashboard → Payments to verify** and **Payments**.
+1. Customer chooses "Pay via UPI", checks the recipient name and pays the exact amount using the UPI app link, QR or displayed ID; they submit their UTR/reference.
+2. The booking shows **Pending verification** and appears in **Dashboard → Payments to verify** and **Payments**. Submitting a UTR extends a pending hold for up to `upi_verify_hold_minutes` (default 1440 minutes), but no later than session start. It never means money arrived.
 3. **Open your UPI/bank app and check the credit yourself** against the amount and reference.
-4. If the money arrived: **Verify** in Payments (add a note/reference). Booking updates to paid/partial.
-5. If it did not arrive or details are wrong: **Reject** with a reason. The customer can submit a correct reference or pay at the venue.
+4. If the money arrived: **Verify** in Payments (add a note). A fully paid pending booking is confirmed in the same action only if its hold is still active; a partial payment does not confirm it.
+5. If it did not arrive or details are wrong: **Reject** with a reason. A still-pending booking expires and releases its station. If money arrived after a hold expired, reconcile it and arrange a manual refund or a new available booking; never promise the released slot.
 
 **Never mark a UPI payment verified without checking your bank/UPI app.** The system intentionally never auto-verifies customer references.
+An active UTR cannot be reused across bookings, even with different letter case. Rejected claims can be submitted on another booking if legitimate. Check the queue frequently; the optional WhatsApp button sends a message only when the customer taps it.
 
 ### Refunds
 Refunds for verified UPI payments are handled manually by you via your UPI/bank app. Record a note in the booking/payment; the system tracks payments but does not move money.
@@ -154,8 +155,8 @@ Go to **Pricing & offers**:
 
 - **Opening hours:** set each weekday's open/close time in IST (minutes from midnight; 1440 = midnight). Example: 17:00 = 1020, 24:00 = 1440. Toggle closed days.
 - **Closures / holidays:** add one-off closures (full venue, a zone, or a specific station) with start/end date-time. Availability automatically blocks times overlapping an active closure. Deactivate or delete once past.
-- **Settings:** business name, phone, WhatsApp number, email, address, map URL, Instagram URL, **UPI ID** and UPI display name, hold minutes (how long pending online bookings hold equipment), slot interval, advance booking days, minimum notice before a slot and cancellation notice hours.
-- Set your real contact details and UPI ID here after launch — the seed leaves them blank on purpose so you don't publish placeholder details.
+- **Settings:** business name, phone, WhatsApp number, email, address, map URL, Instagram URL, **UPI ID** and actual account-holder name, UPI verification hold (up to 1440 minutes), ordinary hold minutes, slot interval, advance booking days, minimum notice before a slot and cancellation notice hours.
+- Set your real contact details and UPI ID here after launch — the seed leaves the ID blank on purpose so you don't publish placeholder details. While it is blank, online UPI is hidden. Use a dedicated account if possible, verify a small test payment, and ask your bank/CA about limits and business-use obligations. When the business UPI ID is ready, replace the ID and name in Settings; monitor old-account payments for outstanding bookings.
 
 ---
 
@@ -188,7 +189,7 @@ Edit the text visitors see:
 
 | Problem | What to do |
 | --- | --- |
-| Customer says their slot disappeared | Pending holds expire after `hold_minutes` (default 30 min) if not confirmed. Check Bookings for an expired booking and ask them to rebook; confirm promptly to avoid expiry. |
+| Customer says their slot disappeared | Ordinary pending holds expire after `hold_minutes` (default 30 min); a submitted UPI reference extends the hold only up to the verification window/session start. Check Payments and Bookings. If money arrived after expiry, arrange a refund or a new available booking; do not promise the released slot. |
 | Slot shows unavailable unexpectedly | Check **Hours & settings** for closures/holidays, opening hours, or inactive resources; check existing bookings in Calendar/Bookings. |
 | UPI payment not showing | Customer must submit the UTR on the success page after choosing UPI. Ask them to use their reference + phone at `/booking/success` to load booking and submit it; then verify manually. |
 | Membership code not accepted | Confirm the code and the phone number registered on the membership match exactly, membership is active and not expired, and balance covers the session minutes. |

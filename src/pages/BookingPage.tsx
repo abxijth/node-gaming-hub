@@ -651,7 +651,9 @@ export function BookingPage() {
                       <div className="grid gap-2 sm:grid-cols-2">
                         {[
                           { value: 'pay_at_venue', title: 'Pay at venue', body: 'Pay at the desk when you arrive.' },
-                          { value: 'upi', title: 'Pay via UPI', body: 'Pay directly and submit your UTR for manual verification.' },
+                          ...(getSettingString(data.settings, 'upi_id').trim()
+                            ? [{ value: 'upi', title: 'Pay via UPI', body: 'Pay directly and submit your UTR for manual verification.' }]
+                            : []),
                         ].map((option) => {
                           const selected = paymentMethod === option.value;
                           return (

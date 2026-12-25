@@ -1310,6 +1310,95 @@ describe('memberships', () => {
 });
 
 describe('payments (manual UPI verification and recording)', () => {
+  it('extends a submitted UTR hold without confirming or crediting it, bounded by session start', async () => {
+    const booking = await createOnlineBooking(bookingPayload({ payment_method: 'upi' }));
+    const initial = new Date(booking.expires_at).getTime();
+    const submitted = await runAs('service_role', null, async (client) => (
+      await client.query('select submit_upi_payment_reference($1,$2,$3) as b', [
+        booking.reference, '9876543210', 'UTR-HOLD-001',
+      ])
+    ).rows[0].b);
+    expect(submitted.status).toBe('pending');
+    expect(submitted.payment_status).toBe('pending_verification');
+    expect(submitted.amount_paid_paise).toBe(0);
+    expect(new Date(submitted.expires_at).getTime()).toBeGreaterThan(initial);
+    expect(new Date(submitted.expires_at).getTime()).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
+    expect(new Date(submitted.expires_at).getTime()).toBeLessThanOrEqual(new Date(booking.starts_at).getTime());
+
+    const closeBooking = await createOnlineBooking(bookingPayload({
+      payment_method: 'upi', zone_id: ZONE.sim, duration_id: DURATION.sim20,
+      starts_at: futureSlot(1), idempotency_key: 'nearby-upi',
+    }));
+    const capped = await runAs('service_role', null, async (client) => (
+      await client.query('select submit_upi_payment_reference($1,$2,$3) as b', [
+        closeBooking.reference, '9876543210', 'UTR-HOLD-002',
+      ])
+    ).rows[0].b);
+    expect(new Date(capped.expires_at).getTime()).toBeLessThanOrEqual(new Date(closeBooking.starts_at).getTime());
+  });
+
+  it('rejects duplicate UTRs across bookings and rejects submissions after the hold expires', async () => {
+    const first = await createOnlineBooking(bookingPayload({ payment_method: 'upi' }));
+    const second = await createOnlineBooking(bookingPayload({
+      payment_method: 'upi', phone: '9123456780', starts_at: futureSlot(3),
+    }));
+    await runAs('service_role', null, (client) =>
+      client.query('select submit_upi_payment_reference($1,$2,$3)', [first.reference, '9876543210', 'UTR-UNIQUE-001']),
+    );
+    await expectDbError(runAs('service_role', null, (client) =>
+      client.query('select submit_upi_payment_reference($1,$2,$3)', [second.reference, '9123456780', 'utr-unique-001']),
+    ), 'payments_live_upi_reference_idx');
+    await pool.query("update bookings set expires_at = now() - interval '1 second' where id = $1", [second.id]);
+    await expectDbError(runAs('service_role', null, (client) =>
+      client.query('select submit_upi_payment_reference($1,$2,$3)', [second.reference, '9123456780', 'UTR-NEW-002']),
+    ), 'BOOKING_HOLD_EXPIRED');
+  });
+
+  it('confirms a fully paid pending booking on staff verification, and frees a rejected UTR hold', async () => {
+    const paid = await createOnlineBooking(bookingPayload({ payment_method: 'upi' }));
+    await runAs('service_role', null, (client) =>
+      client.query('select submit_upi_payment_reference($1,$2,$3)', [paid.reference, '9876543210', 'UTR-CONFIRM-001']),
+    );
+    const payment = (await pool.query('select id from payments where booking_id = $1', [paid.id])).rows[0].id;
+    await runAs('authenticated', STAFF_ID, (client) =>
+      client.query("select admin_review_payment($1,'verify','Matched amount and UTR in bank app')", [payment]),
+    );
+    const confirmed = (await pool.query('select status, payment_status, expires_at from bookings where id = $1', [paid.id])).rows[0];
+    expect(confirmed).toMatchObject({ status: 'confirmed', payment_status: 'paid' });
+    const history = await pool.query('select to_status, reason from booking_status_history where booking_id = $1 order by id', [paid.id]);
+    expect(history.rows.at(-1)).toEqual({ to_status: 'confirmed', reason: 'UPI payment verified by staff' });
+
+    const rejected = await createOnlineBooking(bookingPayload({
+      payment_method: 'upi', starts_at: futureSlot(4), idempotency_key: 'upi-reject',
+    }));
+    await runAs('service_role', null, (client) =>
+      client.query('select submit_upi_payment_reference($1,$2,$3)', [rejected.reference, '9876543210', 'UTR-REJECT-001']),
+    );
+    const rejectId = (await pool.query('select id from payments where booking_id = $1', [rejected.id])).rows[0].id;
+    await runAs('authenticated', STAFF_ID, (client) =>
+      client.query("select admin_review_payment($1,'reject','No matching credit')", [rejectId]),
+    );
+    const released = (await pool.query('select status, payment_status from bookings where id = $1', [rejected.id])).rows[0];
+    expect(released).toEqual({ status: 'expired', payment_status: 'unpaid' });
+    const resources = await pool.query('select count(*)::int as c from booking_resources where booking_id = $1 and is_active', [rejected.id]);
+    expect(resources.rows[0].c).toBe(0);
+  });
+
+  it('does not confirm an expired UPI booking when staff reconcile a late payment', async () => {
+    const booking = await createOnlineBooking(bookingPayload({ payment_method: 'upi' }));
+    await runAs('service_role', null, (client) =>
+      client.query('select submit_upi_payment_reference($1,$2,$3)', [booking.reference, '9876543210', 'UTR-LATE-001']),
+    );
+    await pool.query("update bookings set expires_at = now() - interval '1 second' where id = $1", [booking.id]);
+    await runAs('service_role', null, (client) => client.query('select expire_pending_bookings()', []));
+    const payment = (await pool.query('select id from payments where booking_id = $1', [booking.id])).rows[0].id;
+    await runAs('authenticated', STAFF_ID, (client) =>
+      client.query("select admin_review_payment($1,'verify','Credit received after hold expired')", [payment]),
+    );
+    const state = (await pool.query('select status, payment_status from bookings where id = $1', [booking.id])).rows[0];
+    expect(state).toEqual({ status: 'expired', payment_status: 'paid' });
+  });
+
   it('keeps UPI unpaid until staff verify, then supports refund and partial payments', async () => {
     const booking = await createOnlineBooking(bookingPayload({ payment_method: 'upi', idempotency_key: 'upi-flow' }));
     expect(booking.payment_status).toBe('unpaid');

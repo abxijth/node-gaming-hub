@@ -21,7 +21,7 @@ Use this checklist whenever the hub changes hands, the technical maintainer chan
 | **Business phone / WhatsApp** | Existing provider | Transfer number/account ownership; update `phone` and `whatsapp_number` in **Admin → Hours & settings**. | [ ] | |
 | **Business email** | Email provider | Transfer mailbox/domain DNS (SPF/DKIM/DMARC); update `email` in settings. | [ ] | |
 | **Instagram / social links** | Social platforms | Transfer/update account access; update `instagram_url` in settings. | [ ] | |
-| **UPI ID / bank account** | UPI app / bank | Update `upi_id` and `upi_name` in **Admin → Hours & settings**; verify old UPI IDs are removed from the website and no longer receive customer payments. Confirm bank/UPI alerts reach the new owner. | [ ] | |
+| **UPI ID / bank account** | UPI app / bank | Update `upi_id` and the actual account-holder `upi_name` in **Admin → Hours & settings**; test a small payment and verify it manually. Resolve outstanding references to the old ID; confirm bank/UPI alerts reach the new owner. Check account limits and business-use rules with the bank/CA. | [ ] | |
 | **Password manager / 2FA recovery** | Password manager | Share the vault or transfer all credentials securely; ensure 2FA devices/recovery codes are held by the new owner; remove old phone numbers/authenticators. | [ ] | |
 
 ---

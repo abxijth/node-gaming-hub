@@ -42,6 +42,7 @@ const SETTINGS: Record<string, unknown> = {
   upi_id: 'nodegaminghub@upi',
   upi_name: 'Node Gaming Hub',
   hold_minutes: 30,
+  upi_verify_hold_minutes: 1440,
   slot_interval_minutes: 30,
   max_advance_days: 14,
   min_notice_minutes: 15,
@@ -491,6 +492,7 @@ export interface MockOptions {
   bookingFailure?: { status: number; code: string; message: string } | null;
   initialOnlineBooking?: Omit<MockBooking, 'booking_resources' | 'booking_status_history'>;
   initialContactMessages?: Record<string, unknown>[];
+  upiId?: string;
 }
 
 export interface MockState {
@@ -685,6 +687,15 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
               .reduce((total, entry) => total + entry.amount_paise, 0);
             booking.balance_paise = Math.max(0, booking.total_paise - booking.amount_paid_paise);
             booking.payment_status = booking.balance_paise === 0 ? 'paid' : payment.status === 'refunded' ? 'refunded' : 'unpaid';
+            if (args.p_action === 'verify' && payment.method === 'upi' && booking.status === 'pending'
+              && booking.expires_at && Date.parse(booking.expires_at) > Date.now() && booking.balance_paise === 0) {
+              booking.status = 'confirmed';
+              booking.expires_at = null;
+            }
+            if (args.p_action === 'reject' && booking.status === 'pending') {
+              booking.status = 'expired';
+              booking.booking_resources.forEach((entry) => { entry.is_active = false; });
+            }
           }
         }
         await json(route, 200, payment ?? {});
@@ -774,7 +785,9 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
     if (table === 'bookings') expireHolds();
     const rows = table === 'bookings' ? visitBookings : table === 'payments' ? deskPayments
       : table === 'contact_messages' ? contactMessages : TABLES[table] ?? [];
-    const filtered = filterRows(rows, url.searchParams);
+    const filtered = filterRows(table === 'settings' && options.upiId !== undefined
+      ? rows.map((row) => row.key === 'upi_id' ? { ...row, value: options.upiId } : row)
+      : rows, url.searchParams);
 
     if (method === 'HEAD') {
       await route.fulfill({
@@ -1026,6 +1039,15 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
         await json(route, 400, { error: { code: 'INVALID_PAYMENT', message: 'This booking cannot accept a new payment reference.' } });
         return;
       }
+      if (deskPayments.some((entry) => entry.method === 'upi' && entry.status !== 'rejected'
+        && entry.reference?.trim().toUpperCase() === String(body.upi_reference).trim().toUpperCase())) {
+        await json(route, 409, { error: { code: 'DUPLICATE_UPI_REFERENCE', message: 'This UPI reference has already been used.' } });
+        return;
+      }
+      if (booking.status === 'pending' && booking.expires_at && Date.parse(booking.expires_at) <= Date.now()) {
+        await json(route, 409, { error: { code: 'BOOKING_HOLD_EXPIRED', message: 'This booking hold expired.' } });
+        return;
+      }
       const payment = {
         ...DEMO_PENDING_PAYMENT,
         id: crypto.randomUUID(),
@@ -1038,6 +1060,10 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
       deskPayments.push(payment);
       booking.payments.push(payment);
       booking.payment_status = 'pending_verification';
+      if (booking.status === 'pending' && booking.expires_at) {
+        booking.expires_at = new Date(Math.max(Date.parse(booking.expires_at),
+          Math.min(Date.parse(booking.starts_at), Date.now() + 24 * 60 * 60 * 1000))).toISOString();
+      }
       await json(route, 200, { booking });
       return;
     }

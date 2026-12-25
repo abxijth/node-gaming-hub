@@ -31,6 +31,8 @@ import type { Booking } from '@/lib/types';
 import { formatDuration, formatPaise, getErrorMessage, isValidIndianMobile, normalisePhone } from '@/lib/utils';
 import { buildWhatsAppUrl, toWhatsAppNumber } from '@/lib/whatsapp';
 import { toast } from 'sonner';
+import { QRCodeSVG } from 'qrcode.react';
+import { buildUpiPaymentUrl } from '@/lib/upi';
 
 interface StoredBooking {
   reference: string;
@@ -80,6 +82,12 @@ export function BookingSuccessPage() {
   const [upiReference, setUpiReference] = useState('');
   const [submittingUpi, setSubmittingUpi] = useState(false);
   const [upiError, setUpiError] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadBooking = useCallback(
     async (ref: string, rawPhone: string, silent = false) => {
@@ -191,6 +199,14 @@ export function BookingSuccessPage() {
       ? 0
       : Math.max(booking.total_paise - booking.amount_paid_paise, 0)
     : 0;
+  const upiHoldExpired = booking?.status === 'pending' && Boolean(
+    (booking.expires_at && Date.parse(booking.expires_at) <= currentTime) ||
+    Date.parse(booking.starts_at) <= currentTime,
+  );
+  const upiPaymentUrl = booking && upiId && balanceDue > 0 && !upiHoldExpired
+    ? buildUpiPaymentUrl(upiId, upiName, balanceDue, booking.reference)
+    : null;
+  const upiAwaitingReview = booking?.payment_status === 'pending_verification';
   return (
     <>
       <PageHero
@@ -415,41 +431,50 @@ export function BookingSuccessPage() {
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
-                        <CreditCard className="h-5 w-5 text-secondary" /> Pay {formatPaise(balanceDue)} via UPI
+                        <CreditCard className="h-5 w-5 text-secondary" /> {upiAwaitingReview ? 'UPI payment awaiting verification' : `Pay ${formatPaise(balanceDue)} via UPI`}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-                        <li>Open any UPI app and pay <strong className="text-foreground">{formatPaise(balanceDue)}</strong> to the UPI ID below.</li>
-                        <li>Use your booking reference <strong className="text-foreground">{booking.reference}</strong> in the payment note if possible.</li>
+                      {upiHoldExpired && <div role="alert" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3.5 text-sm text-amber-100">
+                        This booking hold has ended. Do not pay now. Refresh your booking status and contact us if you have already sent money; we will arrange a refund or a new available slot.
+                      </div>}
+                      {!upiAwaitingReview && !upiHoldExpired && <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+                        <li>Pay exactly <strong className="text-foreground">{formatPaise(balanceDue)}</strong> using the UPI link, QR or ID below. Check the recipient name in your UPI app before paying.</li>
+                        <li>Keep booking reference <strong className="text-foreground">{booking.reference}</strong> in the payment note.</li>
                         <li>Submit the UPI transaction reference (UTR) below. Our team verifies payments manually.</li>
-                      </ol>
+                      </ol>}
 
-                      {upiId ? (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-background/40 p-4">
-                          <div>
-                            <p className="text-xs uppercase tracking-wider text-muted-foreground">Pay to</p>
-                            <p className="mt-1 text-base font-semibold">{upiId}</p>
-                            <p className="text-xs text-muted-foreground">{upiName}</p>
+                      {!upiAwaitingReview && upiPaymentUrl ? (
+                        <div className="flex flex-wrap items-center gap-5 rounded-xl border border-white/[0.08] bg-background/40 p-4">
+                          <div className="rounded-lg bg-white p-2" role="img" aria-label={`Scan UPI QR to pay ${formatPaise(balanceDue)} for ${booking.reference}`}>
+                            <QRCodeSVG value={upiPaymentUrl} size={164} marginSize={1} />
                           </div>
-                          <Button type="button" variant="outline" size="sm" onClick={() => copyText(upiId, 'UPI ID')}>
-                            <Copy className="h-4 w-4" /> Copy UPI ID
-                          </Button>
+                          <div className="min-w-0 space-y-2">
+                            <p className="text-xs uppercase tracking-wider text-muted-foreground">Pay to · {upiName}</p>
+                            <p className="break-all text-base font-semibold">{upiId}</p>
+                            <p className="text-xs text-muted-foreground">Amount: {formatPaise(balanceDue)} · Note: {booking.reference}</p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button asChild size="sm"><a href={upiPaymentUrl}>Open UPI app</a></Button>
+                              <Button type="button" variant="outline" size="sm" onClick={() => copyText(upiId, 'UPI ID')}>
+                                <Copy className="h-4 w-4" /> Copy UPI ID
+                              </Button>
+                            </div>
+                          </div>
                         </div>
-                      ) : (
+                      ) : !upiAwaitingReview && !upiHoldExpired && !upiId ? (
                         <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3.5 text-sm text-amber-100">
                           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                           UPI ID is not published yet. Please pay at the venue or contact us before paying.
                         </div>
-                      )}
+                      ) : null}
 
                       {booking.payment_status === 'pending_verification' ? (
                         <div className="flex items-start gap-2.5 rounded-xl border border-orange-500/25 bg-orange-500/5 p-4 text-sm text-orange-100">
                           <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-                          Your payment reference has been submitted and is awaiting manual verification by our team. No
-                          further action is needed right now.
+                          Your payment reference has been submitted and is awaiting manual verification by our team. Do not pay again.
+                          Your booking is not confirmed until staff match the payment in the UPI/bank app.
                         </div>
-                      ) : upiId ? (
+                      ) : upiPaymentUrl ? (
                         <form onSubmit={submitUpiReference} className="space-y-3 border-t border-white/[0.06] pt-4" noValidate>
                           <div className="space-y-2">
                             <Label htmlFor="upi-ref">UPI transaction reference (UTR)</Label>
@@ -472,10 +497,15 @@ export function BookingSuccessPage() {
                           </Button>
                           <p className="text-xs text-muted-foreground">
                             Payments are never verified automatically. A team member will check the reference before your
-                            booking is marked paid.
+                            booking is marked paid. If the hold expires, contact us rather than paying again.
                           </p>
                         </form>
                       ) : null}
+                      {upiAwaitingReview && venueWhatsApp && <Button asChild variant="outline" size="sm">
+                        <a href={buildWhatsAppUrl(whatsappNumber, `Hi ${businessName}, I submitted a UPI payment reference for booking ${booking.reference} (${formatPaise(booking.total_paise)}). Please check it in your bank/UPI app.`) ?? undefined} target="_blank" rel="noreferrer">
+                          <MessageCircle className="h-4 w-4" /> Message us about this payment
+                        </a>
+                      </Button>}
                     </CardContent>
                   </Card>
                 ) : booking.payment_method === 'pay_at_venue' && balanceDue > 0 && (booking.status === 'pending' || booking.status === 'confirmed') ? (

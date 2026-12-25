@@ -66,6 +66,8 @@ const RPC_ERROR_MAP: Record<string, [number, string]> = {
   INVALID_TRANSITION: [409, 'This booking status change is not allowed.'],
   PAYMENT_NOT_REQUIRED: [409, 'No payment is due for this booking.'],
   PAYMENT_ALREADY_SUBMITTED: [409, 'A payment reference has already been submitted and is awaiting verification.'],
+  DUPLICATE_UPI_REFERENCE: [409, 'This UPI reference has already been used. Check the transaction in your UPI app or contact us.'],
+  BOOKING_HOLD_EXPIRED: [409, 'This booking hold expired. Please contact us before making or submitting a payment.'],
   INVALID_PAYMENT: [400, 'The payment details are invalid.'],
   REGISTRATION_CLOSED: [409, 'Registration for this event is closed.'],
   EVENT_FULL: [409, 'This event is full.'],
@@ -87,6 +89,9 @@ export function mapRpcError(error: unknown): ApiError {
     }
   }
   const pgCode = (error as { code?: string })?.code;
+  if (pgCode === '23505' && message.includes('payments_live_upi_reference_idx')) {
+    return new ApiError(409, 'DUPLICATE_UPI_REFERENCE', RPC_ERROR_MAP.DUPLICATE_UPI_REFERENCE[1]);
+  }
   if (pgCode === '22P02' || pgCode === '22007' || pgCode === '22008' || pgCode === '23514') {
     return new ApiError(400, 'INVALID_INPUT', 'Some of the details you entered are invalid.');
   }

@@ -82,6 +82,7 @@ export const DEFAULT_SETTINGS: Record<string, string | number> = {
   instagram_url: '',
   upi_id: '',
   upi_name: 'Node Gaming Hub',
+  upi_verify_hold_minutes: 1440,
   hold_minutes: 30,
   slot_interval_minutes: 30,
   max_advance_days: 14,

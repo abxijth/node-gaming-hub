@@ -52,6 +52,7 @@ The database is defined by version-controlled SQL in `supabase/migrations/`:
 14. `20261225075743_lounge_player_capacity.sql` — one or two players per PlayStation booking, one driver per sim booking.
 15. `20261225131058_showcase_media.sql` — photo and video support for the public Showcase.
 16. `20261225131756_showcase_optional_title.sql` — allow Showcase uploads without a title.
+17. `20261225150202_manual_upi_safeguards.sql` — unique active UTRs, bounded UPI verification holds and atomic confirmation on manual verification. Check for duplicate historical UTRs before applying; resolve any found, never delete a payment silently.
 
 **Option A — Supabase CLI (recommended):**
 

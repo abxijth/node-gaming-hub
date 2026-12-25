@@ -126,6 +126,9 @@ test.describe('mobile booking journey', () => {
 
   test('UPI booking submits a UTR for manual verification and never auto-verifies', async ({ page }) => {
     await page.goto('/booking');
+    // Use a future session: UTR submission for an already-started slot must not extend its hold.
+    await page.getByRole('heading', { name: 'Pick a date & start time' })
+      .locator('..').locator('..').locator('button[aria-label]').nth(2).click();
     await chooseSlotAndDetails(page);
 
     await page.getByRole('radio', { name: /Pay via UPI/ }).check();
@@ -137,8 +140,16 @@ test.describe('mobile booking journey', () => {
     await expect(page.getByText('Pay ₹150 via UPI')).toBeVisible();
     await expect(page.getByText('nodegaminghub@upi')).toBeVisible();
     await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();
+    const intent = page.getByRole('link', { name: 'Open UPI app' });
+    const href = await intent.getAttribute('href');
+    expect(href).toMatch(/^upi:\/\/pay\?/);
+    expect(Object.fromEntries(new URLSearchParams(href!.split('?')[1]))).toMatchObject({
+      pa: 'nodegaminghub@upi', am: '150.00', cu: 'INR', tn: 'NGH-E2E123',
+    });
+    await expect(page.getByRole('img', { name: /Scan UPI QR to pay/ }).locator('svg')).toBeVisible();
     await expect(page.getByText(/never verified automatically/i)).toBeVisible();
 
+    const originalExpiry = Date.parse(state.createdBooking!.expires_at!);
     await page.locator('#upi-ref').fill('UTR123456789');
     const upiSubmit = page.getByRole('button', { name: 'Submit payment reference' });
     await expect(upiSubmit).toBeEnabled();
@@ -155,6 +166,8 @@ test.describe('mobile booking journey', () => {
     expect(state.createdBooking?.payment_status).toBe('pending_verification');
     // Manual verification means the booking is not marked paid by submitting a UTR.
     expect(state.createdBooking?.amount_paid_paise).toBe(0);
+    expect(Date.parse(state.createdBooking!.expires_at!)).toBeGreaterThan(originalExpiry);
+    await expect(page.getByRole('link', { name: 'Open UPI app' })).toHaveCount(0);
 
     const customerPage = page.url();
     await page.goto('/admin/login');
@@ -169,6 +182,30 @@ test.describe('mobile booking journey', () => {
     await expect(review).toBeHidden();
     await page.goto(customerPage);
     await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
+  });
+
+  test('only pay at venue is offered before the owner configures a UPI ID', async ({ page }) => {
+    await installBackendMocks(page, { upiId: '' });
+    await page.goto('/booking');
+    await chooseSlotAndDetails(page);
+    await expect(page.getByRole('radio', { name: /Pay via UPI/ })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /Pay at venue/ })).toBeChecked();
+  });
+
+  test('a lapsed UPI hold no longer offers a payment link or QR', async ({ page }) => {
+    await page.goto('/booking');
+    await page.getByRole('heading', { name: 'Pick a date & start time' })
+      .locator('..').locator('..').locator('button[aria-label]').nth(2).click();
+    await chooseSlotAndDetails(page);
+    await page.getByRole('radio', { name: /Pay via UPI/ }).check();
+    await page.getByRole('button', { name: 'Reserve my slot' }).click();
+    await expect(page.getByRole('link', { name: 'Open UPI app' })).toBeVisible();
+    state.createdBooking!.expires_at = new Date(Date.now() - 1000).toISOString();
+    await page.getByRole('button', { name: 'Refresh status' }).click();
+    await expect(page.getByRole('link', { name: 'Open UPI app' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Submit payment reference' })).toHaveCount(0);
+    await expect(page.getByText(/The slot has been released/)).toBeVisible();
   });
 
   test('traceable API failure keeps the customer on the booking form with a clear error', async ({ page }) => {

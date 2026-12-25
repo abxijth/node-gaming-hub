@@ -15,6 +15,7 @@ insert into settings (key, value) values
   ('instagram_url', '""'::jsonb),
   ('upi_id', '""'::jsonb),
   ('upi_name', '"Node Gaming Hub"'::jsonb),
+  ('upi_verify_hold_minutes', '1440'::jsonb),
   ('hold_minutes', '30'::jsonb),
   ('slot_interval_minutes', '30'::jsonb),
   ('max_advance_days', '14'::jsonb),

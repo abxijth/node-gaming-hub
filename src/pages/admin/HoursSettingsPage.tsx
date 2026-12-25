@@ -87,6 +87,7 @@ const SETTING_GROUPS: { title: string; description: string; fields: SettingField
     fields: [
       { key: 'upi_id', label: 'UPI ID', type: 'text', placeholder: 'yourname@bank' },
       { key: 'upi_name', label: 'UPI account name', type: 'text' },
+      { key: 'upi_verify_hold_minutes', label: 'UPI verification hold (minutes)', type: 'number', min: 30, max: 1440, hint: 'After a customer submits a UTR, hold the station for up to this long, but no later than the session start. Staff must check the credit in the UPI/bank app; submitting a UTR does not confirm payment.' },
     ],
   },
   {
@@ -563,7 +564,9 @@ function SettingsTab({ settings }: { settings: Record<string, unknown> }) {
     for (const group of SETTING_GROUPS) {
       for (const field of group.fields) {
         const raw = settings[field.key];
-        init[field.key] = raw === null || raw === undefined ? '' : String(raw);
+        init[field.key] = raw === null || raw === undefined
+          ? field.key === 'upi_verify_hold_minutes' ? '1440' : ''
+          : String(raw);
       }
     }
     return init;

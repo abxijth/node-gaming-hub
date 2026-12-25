@@ -19,6 +19,7 @@ import { downloadCsv } from '@/lib/csv';
 import { formatIstDateTime } from '@/lib/time';
 import { formatPaise } from '@/lib/utils';
 import { toast } from 'sonner';
+import { supabase } from '@/lib/supabase';
 
 interface PaymentRow {
   id: string;
@@ -76,6 +77,18 @@ export function PaymentsPage() {
   });
   const filtered = paymentsQuery.data?.rows ?? [];
   const count = paymentsQuery.data?.count ?? 0;
+  const bookingStates = useQuery({
+    queryKey: ['upi-review-booking-states', filtered.map((row) => row.booking_id).filter(Boolean)],
+    enabled: view === 'review' && filtered.some((row) => row.booking_id),
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const ids = filtered.map((row) => row.booking_id).filter((id): id is string => Boolean(id));
+      const { data, error: err } = await supabase.from('bookings')
+        .select('id,status,expires_at').in('id', ids);
+      if (err) throw err;
+      return Object.fromEntries((data ?? []).map((row) => [row.id, row as { id: string; status: string; expires_at: string | null }]));
+    },
+  });
 
   const openReview = (payment: PaymentRow, action: ReviewAction) => {
     setReviewing({ payment, action });
@@ -271,6 +284,15 @@ export function PaymentsPage() {
                      <Badge variant="outline" className={`font-medium ${STATUS_TONE[row.status]}`}>
                        {row.status === 'pending_verification' ? 'To verify' : row.status}
                      </Badge>
+                    {row.status === 'pending_verification' && row.booking_id && bookingStates.data?.[row.booking_id] && (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {bookingStates.data[row.booking_id].status === 'pending' && bookingStates.data[row.booking_id].expires_at
+                          ? new Date(bookingStates.data[row.booking_id].expires_at!).getTime() <= Date.now()
+                            ? 'Hold expired — reconcile only'
+                            : `Hold until ${formatIstDateTime(bookingStates.data[row.booking_id].expires_at!)}`
+                          : `Booking ${bookingStates.data[row.booking_id].status}`}
+                      </p>
+                    )}
                     {row.verified_at && <p className="mt-1 text-[10px] text-muted-foreground">{formatIstDateTime(row.verified_at)}</p>}
                   </TableCell>
                   <TableCell>
@@ -322,6 +344,19 @@ export function PaymentsPage() {
               )}
             </DialogDescription>
           </DialogHeader>
+          {reviewing?.payment.booking_id && bookingStates.data?.[reviewing.payment.booking_id] && (
+            <p className="text-sm text-amber-200">
+              {(() => {
+                const state = bookingStates.data[reviewing.payment.booking_id!];
+                return state.status === 'expired' || state.status === 'cancelled' ||
+                  (state.status === 'pending' && state.expires_at && Date.parse(state.expires_at) <= Date.now())
+                  ? 'This slot is no longer held. If money arrived, reconcile the payment, then arrange a refund or a new available booking. Verification will NOT confirm the expired booking.'
+                  : state.status === 'pending' && state.expires_at
+                    ? `Slot held until ${formatIstDateTime(state.expires_at)}. A fully verified payment will confirm it if the hold is still active.`
+                    : `Booking status: ${state.status}.`;
+              })()}
+            </p>
+          )}
           {reviewing?.action === 'verify' && <div className="flex items-center gap-2">
             <Checkbox id="receipt-checked" checked={checkedReceipt} onCheckedChange={(value) => setCheckedReceipt(value === true)} />
             <Label htmlFor="receipt-checked">I matched the amount and reference in the payment app.</Label>
