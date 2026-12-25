@@ -46,10 +46,10 @@ The database is defined by version-controlled SQL in `supabase/migrations/`:
 8. `20260101000700_reception_checkout.sql` — staff quotes, atomic walk-in checkout, and reception check-in.
 9. `20260101000800_reception_overview.sql` — station board, daily collections, payment ledger, and booking search.
 10. `20260101000900_require_staff_activation.sql` — new Auth users must be explicitly approved before they can use the workspace.
-11. `20260101001000_games.sql` — game catalogue, cover storage, per-game prices and controller rentals. Existing session rates remain active until the owner edits them.
-12. `20260101001100_wikimedia_catalogue.sql` — Wikidata identifiers and Wikimedia Commons artwork credits.
-13. `20260101001200_ps5_controller_limit.sql` — cap the PS5 controller add-on at one.
-14. `20260101001300_lounge_player_capacity.sql` — one or two players per PlayStation booking, one driver per sim booking.
+11. `20261225075725_games.sql` — game catalogue, cover storage, per-game prices and controller rentals.
+12. `20261225075739_wikimedia_catalogue.sql` — Wikidata identifiers and Wikimedia Commons artwork credits.
+13. `20261225075740_ps5_controller_limit.sql` — cap the PS5 controller add-on at one.
+14. `20261225075743_lounge_player_capacity.sql` — one or two players per PlayStation booking, one driver per sim booking.
 
 **Option A — Supabase CLI (recommended):**
 
