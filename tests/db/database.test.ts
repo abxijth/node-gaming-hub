@@ -1457,7 +1457,7 @@ describe('permissions and row-level security', () => {
     }, { commit: false }), 'FORBIDDEN');
   });
 
-  it('publishes video-only Showcase items with owner-only writes', async () => {
+  it('publishes untitled video-only Showcase items with owner-only writes', async () => {
     const path = 'showcase/test.webm';
     const url = `https://example.com/${path}`;
 
@@ -1474,14 +1474,14 @@ describe('permissions and row-level security', () => {
     await runAs('authenticated', OWNER_ID, async (client) => {
       await client.query("insert into storage.objects (bucket_id, name) values ('gallery', $1)", [path]);
       await client.query(
-        "insert into gallery_items (title, video_url, storage_path) values ('Walkthrough', $1, $2)", [url, path],
+        'insert into gallery_items (video_url, storage_path) values ($1, $2)', [url, path],
       );
     });
 
     const publicItems = await runAs('anon', null, (client) =>
-      client.query('select image_url, video_url from gallery_items'),
+      client.query('select title, image_url, video_url from gallery_items'),
     );
-    expect(publicItems.rows).toEqual([{ image_url: null, video_url: url }]);
+    expect(publicItems.rows).toEqual([{ title: null, image_url: null, video_url: url }]);
 
     const staffDelete = await runAs('authenticated', STAFF_ID, (client) =>
       client.query('delete from gallery_items where storage_path = $1', [path]),

@@ -8,10 +8,12 @@ import { useShowcase } from '@/lib/showcase';
 import type { GalleryItem } from '@/lib/types';
 
 function ShowcaseTile({ item }: { item: GalleryItem }) {
+  const label = item.title ?? (item.video_url ? 'Showcase video' : 'Showcase photo');
+
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" aria-label={`Open ${item.title}`}
+        <button type="button" aria-label={`Open ${label}`}
           className="group block w-full overflow-hidden rounded-lg border bg-card text-left transition-colors hover:border-primary/60">
           <span className="relative grid aspect-video place-items-center overflow-hidden bg-gradient-to-br from-accent to-background">
             {item.image_url ? (
@@ -25,19 +27,19 @@ function ShowcaseTile({ item }: { item: GalleryItem }) {
               <Play aria-hidden="true" className="ml-0.5 size-4 fill-current" />
             </span>}
           </span>
-          <span className="block px-4 py-3 text-sm font-semibold">{item.title}</span>
+          {item.title && <span className="block px-4 py-3 text-sm font-semibold">{item.title}</span>}
         </button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl">{item.title}</DialogTitle>
+          <DialogTitle className="text-2xl">{label}</DialogTitle>
           <DialogDescription className={item.caption ? undefined : 'sr-only'}>
             {item.caption || (item.video_url ? 'Video from Node Gaming Hub' : 'Photo from Node Gaming Hub')}
           </DialogDescription>
         </DialogHeader>
         {item.video_url ? <video src={item.video_url} poster={item.image_url ?? undefined} controls autoPlay playsInline
-          aria-label={item.title} className="max-h-[65dvh] w-full rounded-md bg-black object-contain" />
-          : <img src={item.image_url ?? undefined} alt={item.title} className="max-h-[65dvh] w-full rounded-md bg-black object-contain" />}
+          aria-label={label} className="max-h-[65dvh] w-full rounded-md bg-black object-contain" />
+          : <img src={item.image_url ?? undefined} alt={label} className="max-h-[65dvh] w-full rounded-md bg-black object-contain" />}
       </DialogContent>
     </Dialog>
   );

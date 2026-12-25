@@ -76,7 +76,7 @@ export interface SiteEvent {
 
 export interface GalleryItem {
   id: string;
-  title: string;
+  title: string | null;
   caption: string | null;
   image_url: string | null;
   video_url: string | null;

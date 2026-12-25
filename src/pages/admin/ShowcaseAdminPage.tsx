@@ -27,7 +27,7 @@ export function ShowcaseAdminPage() {
 
   const upload = useMutation({
     mutationFn: async () => {
-      if (!file || !title.trim()) throw new Error('Choose a file and enter a title.');
+      if (!file) throw new Error('Choose a photo or video.');
       const extension = showcaseFileTypes[file.type];
       if (!extension) throw new Error('Choose a JPEG, PNG, WebP, GIF, MP4, or WebM file.');
       const video = file.type.startsWith('video/');
@@ -42,7 +42,7 @@ export function ShowcaseAdminPage() {
 
       const { data: { publicUrl } } = showcaseBucket.getPublicUrl(path);
       const { error } = await supabase.from('gallery_items').insert({
-        id, title: title.trim(), caption: caption.trim() || null, storage_path: path,
+        id, title: title.trim() || null, caption: caption.trim() || null, storage_path: path,
         image_url: video ? null : publicUrl, video_url: video ? publicUrl : null, is_published: true,
       });
       if (error) {
@@ -99,8 +99,8 @@ export function ShowcaseAdminPage() {
           </p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="showcase-title">Title</Label>
-          <Input id="showcase-title" required maxLength={120} disabled={upload.isPending}
+          <Label htmlFor="showcase-title">Title (optional)</Label>
+          <Input id="showcase-title" maxLength={120} disabled={upload.isPending}
             value={title} onChange={(event) => setTitle(event.target.value)} />
         </div>
         <div className="space-y-2">
@@ -118,20 +118,25 @@ export function ShowcaseAdminPage() {
       : showcase.isError ? <ErrorBlock message={friendlyError(showcase.error)} onRetry={() => void showcase.refetch()} />
       : !showcase.data.length ? <EmptyBlock title="No media yet" description="Upload the first photo or video above." />
       : <div className="grid gap-3">
-        {showcase.data.map((item) => <Card key={item.id} className="flex flex-wrap items-center gap-3 p-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent">
-            {item.video_url ? <Film aria-hidden="true" className="size-5" /> : <ImageIcon aria-hidden="true" className="size-5" />}
-          </span>
-          <div className="min-w-0 flex-1 basis-28">
-            <h2 className="break-words font-semibold">{item.title}</h2>
-            {item.caption && <p className="break-words text-sm text-muted-foreground">{item.caption}</p>}
-          </div>
-          <Badge variant="secondary">{item.is_published ? 'Published' : 'Hidden'}</Badge>
-          <Button variant="outline" size="sm" disabled={remove.isPending} className="text-destructive"
-            aria-label={`Remove ${item.title}`} onClick={() => {
-              if (window.confirm(`Permanently remove “${item.title}” from Showcase?`)) remove.mutate(item.id);
-            }}>Remove</Button>
-        </Card>)}
+        {showcase.data.map((item) => {
+          const label = item.title ?? (item.video_url ? 'Untitled video' : 'Untitled photo');
+          return (
+            <Card key={item.id} className="flex flex-wrap items-center gap-3 p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent">
+                {item.video_url ? <Film aria-hidden="true" className="size-5" /> : <ImageIcon aria-hidden="true" className="size-5" />}
+              </span>
+              <div className="min-w-0 flex-1 basis-28">
+                <h2 className="break-words font-semibold">{label}</h2>
+                {item.caption && <p className="break-words text-sm text-muted-foreground">{item.caption}</p>}
+              </div>
+              <Badge variant="secondary">{item.is_published ? 'Published' : 'Hidden'}</Badge>
+              <Button variant="outline" size="sm" disabled={remove.isPending} className="text-destructive"
+                aria-label={`Remove ${label}`} onClick={() => {
+                  if (window.confirm(`Permanently remove “${label}” from Showcase?`)) remove.mutate(item.id);
+                }}>Remove</Button>
+            </Card>
+          );
+        })}
       </div>}
   </div>;
 }
