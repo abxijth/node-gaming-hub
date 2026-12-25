@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
   { to: '/zones', label: 'Setups' },
+  { to: '/games', label: 'Games' },
   { to: '/membership', label: 'Memberships' },
   { to: '/contact', label: 'Contact' },
   { to: '/booking/success', label: 'Check booking status' },

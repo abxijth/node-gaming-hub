@@ -68,7 +68,7 @@ test.describe('mobile booking journey', () => {
     await slot.click();
 
     await expect(page.getByRole('heading', { name: 'Your details & payment' })).toBeVisible();
-    await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('₹360', { exact: true }).first()).toBeVisible();
 
     // Client-side validation blocks empty submissions.
     const submit = page.getByRole('button', { name: 'Reserve my slot' });
@@ -89,7 +89,7 @@ test.describe('mobile booking journey', () => {
     await expect(page.getByText('2 players', { exact: true })).toBeVisible();
     await expect(page.getByText('PlayStation 1')).toBeVisible();
     await expect(page.getByText('Pay at the venue')).toBeVisible();
-    await expect(page.getByText('₹150', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('₹360', { exact: true }).first()).toBeVisible();
 
     // The request body carries the chosen slot, Turnstile token and idempotency key.
     expect(state.bookingRequests).toHaveLength(1);

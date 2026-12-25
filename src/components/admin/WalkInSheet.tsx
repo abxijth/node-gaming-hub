@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useSiteData } from '@/hooks/useSiteData';
 import { friendlyError, isoToIstInput, istInputToIso, rpc } from '@/lib/admin';
+import { gameDurations, useGames } from '@/lib/games';
 import { formatIstRange } from '@/lib/time';
 import { formatDuration, formatPaise } from '@/lib/utils';
 import type { Booking, Quote } from '@/lib/types';
@@ -24,6 +25,7 @@ interface DeskQuote extends Quote {
 
 export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const site = useSiteData();
+  const catalogue = useGames();
   const client = useQueryClient();
   const zones = (site.data?.zones ?? []).filter((zone) => zone.durations?.length && zone.resources?.length);
   const [step, setStep] = useState(1);
@@ -32,6 +34,7 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   const [code, setCode] = useState('');
   const [notes, setNotes] = useState('');
   const [zoneId, setZoneId] = useState('');
+  const [gameId, setGameId] = useState('');
   const [durationId, setDurationId] = useState('');
   const [players, setPlayers] = useState(1);
   const [timing, setTiming] = useState<'now' | 'later'>('now');
@@ -42,10 +45,14 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   const [confirmed, setConfirmed] = useState(false);
   const [checkoutKey] = useState(() => crypto.randomUUID());
   const zone = zones.find((item) => item.id === zoneId);
-  const duration = zone?.durations?.find((entry) => entry.id === durationId);
+  const extraControllers = zone?.slug === 'console-lounge' && players === 2 ? 1 : 0;
+  const games = (catalogue.data ?? []).filter((game) => game.zone_id === zoneId && game.status === 'available');
+  const game = games.find((item) => item.id === gameId);
+  const durations = gameId && !game ? [] : gameDurations(zone, game);
+  const duration = durations.find((entry) => entry.id === durationId);
 
   const quote = useQuery({
-    queryKey: ['reception-quote', checkoutKey, zoneId, durationId, players, startsAt, code.trim(), phone.trim()],
+    queryKey: ['reception-quote', checkoutKey, zoneId, durationId, players, startsAt, code.trim(), phone.trim(), gameId, extraControllers],
     enabled: step === 3 && Boolean(startsAt),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -53,6 +60,7 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
     queryFn: () => rpc<DeskQuote>('admin_quote_walk_in', {
       p_zone_id: zoneId, p_duration_id: durationId, p_players: players, p_starts_at: startsAt,
       p_membership_code: code.trim() || null, p_phone: phone.trim() || null,
+      p_game_id: game?.id ?? null, p_extra_controllers: extraControllers,
     }),
   });
 
@@ -60,6 +68,7 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
     mutationFn: () => rpc<Booking>('admin_checkout_walk_in', {
       p_payload: {
         zone_id: zoneId, duration_id: durationId, players, starts_at: startsAt,
+        game_id: game?.id ?? null, extra_controllers: extraControllers,
         name: name.trim(), phone: phone.trim(), membership_code: code.trim(),
         customer_notes: notes.trim(), payment_method: method, payment_reference: reference.trim(), payment_confirmed: confirmed,
       },
@@ -82,7 +91,7 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   }
 
   const booking = checkout.data;
-  const canReview = Boolean(duration && players >= (zone?.min_players ?? 1) &&
+  const canReview = Boolean(duration && Number.isInteger(players) && players >= (zone?.min_players ?? 1) &&
     players <= (zone?.max_players ?? 0) && (timing === 'now' || timeInput));
   const availability = quote.data;
   const sufficientStations = availability && availability.available_stations >= availability.unit_count;
@@ -103,6 +112,7 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
             <div>
               <p className="font-medium">{booking.customer_name}</p>
               <p className="text-sm text-muted-foreground">{formatIstRange(booking.starts_at, booking.ends_at)}</p>
+              {booking.game_title && <p className="text-sm">{booking.game_title}</p>}
             </div>
             <div className="border-y py-3">
               <p className="text-sm text-muted-foreground">{timing === 'now' ? 'Send customer to' : 'Reserved stations'}</p>
@@ -155,29 +165,47 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                   <Select value={zoneId} onValueChange={(id) => {
                     const selected = zones.find((item) => item.id === id);
                     setZoneId(id);
-                    setDurationId(selected?.durations?.[0]?.id ?? '');
+                    setGameId('');
+                    setDurationId(gameDurations(selected)[0]?.id ?? '');
                     setPlayers(selected?.min_players ?? 1);
                   }}>
                     <SelectTrigger id="desk-experience"><SelectValue placeholder="Choose a setup" /></SelectTrigger>
                     <SelectContent>{zones.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                {zone && (games.length > 0 || gameId) && <div className="grid gap-2">
+                  <Label htmlFor="desk-game">Game</Label>
+                  <Select value={gameId || 'standard'} onValueChange={(id) => {
+                    const selected = games.find((item) => item.id === id);
+                    setGameId(selected?.id ?? '');
+                    setDurationId(gameDurations(zone, selected)[0]?.id ?? '');
+                  }}>
+                    <SelectTrigger id="desk-game"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="standard">Pick a game at the venue</SelectItem>
+                      {games.map((item) => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>}
                 {zone && (
-                  <div className="grid grid-cols-[1fr_7rem] gap-3">
+                  <div className={zone.min_players === zone.max_players ? 'grid gap-3' : 'grid grid-cols-[1fr_7rem] gap-3'}>
                     <div className="grid gap-2">
                       <Label htmlFor="desk-duration">Duration</Label>
                       <Select value={durationId} onValueChange={setDurationId}>
                         <SelectTrigger id="desk-duration"><SelectValue /></SelectTrigger>
-                        <SelectContent>{zone.durations?.map((entry) => <SelectItem key={entry.id} value={entry.id}>{formatDuration(entry.minutes)}</SelectItem>)}</SelectContent>
+                        <SelectContent>{durations.map((entry) => <SelectItem key={entry.id} value={entry.id}>{formatDuration(entry.minutes)}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
-                    <div className="grid gap-2">
+                    {zone.min_players !== zone.max_players && <div className="grid gap-2">
                       <Label htmlFor="desk-players">Players</Label>
                       <Input id="desk-players" type="number" min={zone.min_players} max={zone.max_players} required
                         value={players || ''} onChange={(event) => setPlayers(Number(event.target.value))} />
-                    </div>
+                    </div>}
                   </div>
                 )}
+                {extraControllers > 0 && <p className="text-sm text-muted-foreground">
+                  Two players share one station. One extra controller is added for {formatPaise(zone?.extra_controller_paise ?? 0)}.
+                </p>}
                 <div className="grid gap-2">
                   <Label htmlFor="desk-timing">Timing</Label>
                   <Select value={timing} onValueChange={(value) => {
@@ -203,6 +231,7 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                   <>
                     <div className="space-y-2 border-b pb-4">
                       <p className="font-medium">{zone?.name} · {formatDuration(duration?.minutes ?? 0)}</p>
+                      {game && <p className="text-sm">{game.title}</p>}
                       <p className="text-sm text-muted-foreground">{formatIstRange(startsAt, availability.ends_at)}</p>
                       <p className="text-sm text-muted-foreground">{availability.available_stations} available · {availability.unit_count} needed</p>
                     </div>
@@ -212,7 +241,11 @@ export function WalkInSheet({ open, onOpenChange }: { open: boolean; onOpenChang
                         <div className="flex items-baseline justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium">{method === 'pay_at_venue' && availability.due_paise > 0 ? 'Due on arrival' : 'Amount to collect'}</p>
-                            {availability.discount_paise > 0 && <p className="text-xs text-muted-foreground">{formatPaise(availability.discount_paise)} discount applied</p>}
+                             {availability.discount_paise > 0 && <p className="text-xs text-muted-foreground">{formatPaise(availability.discount_paise)} discount applied</p>}
+                             {availability.membership_minutes === 0 && <p className="text-xs text-muted-foreground">
+                               {formatPaise(availability.unit_price_paise)} × {availability.players} {availability.players === 1 ? 'player' : 'players'}
+                               {extraControllers > 0 && ` + ${formatPaise(availability.controller_charge_paise ?? 0)} for the extra controller`}
+                             </p>}
                           </div>
                           <strong className="text-2xl font-semibold">{formatPaise(availability.due_paise)}</strong>
                         </div>

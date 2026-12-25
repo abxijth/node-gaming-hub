@@ -149,11 +149,11 @@ export function AuditLogsPage() {
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatIstDateTime(log.created_at)}</TableCell>
                   <TableCell className="text-xs">{log.actor_email || <span className="text-muted-foreground">system / public</span>}</TableCell>
                   <TableCell>
-                    <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[11px]">{log.action}</span>
+                    <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px]">{log.action}</span>
                   </TableCell>
                   <TableCell className="text-xs">
                     <p>{ENTITY_LABELS[log.entity_type] ?? log.entity_type}</p>
-                    {log.entity_id && <p className="max-w-[150px] truncate font-mono text-[10px] text-muted-foreground">{log.entity_id}</p>}
+                    {log.entity_id && <p className="max-w-[150px] truncate text-[10px] text-muted-foreground">{log.entity_id}</p>}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" variant="ghost" onClick={() => setViewing(log)} disabled={!log.details}>
@@ -178,7 +178,7 @@ export function AuditLogsPage() {
               {viewing ? `${viewing.actor_email || 'system / public'} · ${formatIstDateTime(viewing.created_at)} · ${viewing.entity_type}${viewing.entity_id ? ` #${viewing.entity_id}` : ''}` : ''}
             </DialogDescription>
           </DialogHeader>
-          <pre className="max-h-[55vh] overflow-auto rounded-xl border border-white/[0.07] bg-background/60 p-4 text-xs leading-relaxed text-muted-foreground">
+          <pre className="max-h-[55vh] overflow-auto rounded-xl border border-white/[0.07] bg-background/60 p-4 font-sans text-xs leading-relaxed text-muted-foreground">
             {viewing?.details ? JSON.stringify(viewing.details, null, 2) : 'No details recorded.'}
           </pre>
           <DialogFooter>

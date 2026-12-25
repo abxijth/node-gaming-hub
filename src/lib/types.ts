@@ -7,6 +7,7 @@ export interface ZoneDuration {
   price_paise: number;
   label: string | null;
   is_active: boolean;
+  is_standard?: boolean;
   sort_order: number;
 }
 
@@ -33,6 +34,8 @@ export interface Zone {
   min_players: number;
   max_players: number;
   players_per_resource: number;
+  extra_controller_paise?: number;
+  max_extra_controllers?: number;
   sort_order: number;
   is_active: boolean;
   durations?: ZoneDuration[];
@@ -117,6 +120,7 @@ export interface Quote {
   players: number;
   unit_count: number;
   unit_price_paise: number;
+  controller_charge_paise?: number;
   subtotal_paise: number;
   discount_paise: number;
   total_paise: number;
@@ -157,6 +161,10 @@ export interface Booking {
   customer_email: string | null;
   players: number;
   unit_count: number;
+  game_id?: string | null;
+  game_title?: string | null;
+  extra_controllers?: number;
+  controller_charge_paise?: number;
   starts_at: string;
   ends_at: string;
   subtotal_paise: number;

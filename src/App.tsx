@@ -16,6 +16,8 @@ const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default:
 const MembershipPage = lazy(() => import('@/pages/MembershipPage').then((m) => ({ default: m.MembershipPage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const ZonesPage = lazy(() => import('@/pages/ZonesPage').then((m) => ({ default: m.ZonesPage })));
+const GamesPage = lazy(() => import('@/pages/GamesPage').then((m) => ({ default: m.GamesPage })));
+const GamesAdminPage = lazy(() => import('@/pages/admin/GamesAdminPage').then((m) => ({ default: m.GamesAdminPage })));
 
 const AdminLoginPage = lazy(() =>
   import('@/pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
@@ -74,6 +76,7 @@ export default function App() {
               <Route element={<PublicLayout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/zones" element={<ZonesPage />} />
+                <Route path="/games" element={<GamesPage />} />
                 <Route path="/booking" element={<BookingPage />} />
                 <Route path="/booking/success" element={<BookingSuccessPage />} />
                 <Route path="/membership" element={<MembershipPage />} />
@@ -93,6 +96,7 @@ export default function App() {
                 <Route path="customers" element={<CustomersPage />} />
                 <Route path="payments" element={<PaymentsPage />} />
                 <Route path="messages" element={<MessagesPage />} />
+                <Route path="games" element={<RequireOwner><GamesAdminPage /></RequireOwner>} />
                 <Route
                   path="zones"
                   element={

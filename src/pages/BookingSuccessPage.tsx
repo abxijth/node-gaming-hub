@@ -305,6 +305,10 @@ export function BookingSuccessPage() {
                           {booking.duration ? ` · ${formatDuration(booking.duration.minutes)}` : ''}
                         </p>
                       </div>
+                      {booking.game_title && <div>
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground">Game</p>
+                        <p className="mt-1 font-semibold">{booking.game_title}</p>
+                      </div>}
                       <div>
                         <p className="text-xs uppercase tracking-wider text-muted-foreground">When</p>
                         <p className="mt-1 flex items-center gap-2">
@@ -322,7 +326,7 @@ export function BookingSuccessPage() {
                           <p className="text-xs uppercase tracking-wider text-muted-foreground">Your equipment</p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {booking.resources.map((resource) => (
-                              <span key={resource.id} className="rounded-md border border-white/10 px-2 py-0.5 font-mono text-xs">
+                              <span key={resource.id} className="rounded-md border border-white/10 px-2 py-0.5 text-xs">
                                 {resource.name}
                               </span>
                             ))}
@@ -334,9 +338,13 @@ export function BookingSuccessPage() {
                     <div className="space-y-4 text-sm">
                       <div className="rounded-xl border border-white/[0.07] bg-background/40 p-4">
                         <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Subtotal</span>
-                          <span>{formatPaise(booking.subtotal_paise)}</span>
+                          <span className="text-muted-foreground">{booking.extra_controllers ? 'Session' : 'Subtotal'}</span>
+                          <span>{formatPaise(booking.subtotal_paise - (booking.controller_charge_paise ?? 0))}</span>
                         </div>
+                        {Boolean(booking.extra_controllers) && <div className="mt-2 flex justify-between gap-3">
+                          <span className="text-muted-foreground">Extra controllers × {booking.extra_controllers}</span>
+                          <span>{formatPaise(booking.controller_charge_paise ?? 0)}</span>
+                        </div>}
                         {booking.discount_paise > 0 && (
                           <div className="mt-2 flex justify-between gap-3 text-emerald-300">
                             <span>{booking.promotion_name ?? 'Discount'}</span>
@@ -421,7 +429,7 @@ export function BookingSuccessPage() {
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-background/40 p-4">
                           <div>
                             <p className="text-xs uppercase tracking-wider text-muted-foreground">Pay to</p>
-                            <p className="mt-1 font-mono text-base font-semibold">{upiId}</p>
+                            <p className="mt-1 text-base font-semibold">{upiId}</p>
                             <p className="text-xs text-muted-foreground">{upiName}</p>
                           </div>
                           <Button type="button" variant="outline" size="sm" onClick={() => copyText(upiId, 'UPI ID')}>

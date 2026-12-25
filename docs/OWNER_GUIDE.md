@@ -120,7 +120,7 @@ Membership rules to explain to customers:
 Go to **Pricing & offers**:
 
 ### Session pricing
-- Select a zone, then add/edit session lengths and price per station.
+- Select a zone, then add/edit session lengths and the price per person.
 - **How pricing works:** each booking needs `ceil(players ÷ players_per_resource)` setups. The default catalogue has three PlayStation setups and one sim racing rig. The sim rig is for one driver at a time.
 - Add an active session rate before making a setup available for online booking. Existing reservations retain their original price.
 - Toggle **Website** off to hide a duration without deleting it. Changes apply to new quotes/bookings immediately; existing bookings keep their pinned price.
@@ -130,6 +130,14 @@ Go to **Pricing & offers**:
 - **Only the single best applicable promotion is applied automatically; offers never stack.**
 - Seeded offers: **Happy Hours** (10% Mon–Fri 5–7 PM start times), **Squad of 8+** (10% for 8+ players), **Squad of 12+** (15% for 12+ players). Adjust or deactivate as needed.
 - Toggle Website on/off to activate/deactivate.
+
+### Games and controllers
+
+- **Settings → Games:** Add or edit a game, assign it to a setup and choose **Draft**, **Coming soon**, or **Bookable**. Use Bookable once it is installed on the active stations for that setup. Set Draft to hide an existing listing without changing its bookings.
+- **Delete** permanently removes the game and its catalogue rates. Existing bookings keep the saved game title and price; staff can still move them to a different time.
+- Type a title in **Find a game** to look it up on Wikidata. Selecting a result checks Wikimedia Commons for reusable artwork and adds the relevant credits. If no artwork is found, use the placeholder or upload a cover you have permission to use.
+- **Standard rates** use **Rates & offers**. For custom rates, enter the allowed lengths and leave any others blank. To offer a length only for a specific title, add the length under **Rates & offers**, disable **Include in standard setup rates**, then price it on that game.
+- Set the extra-controller price under **Settings → Games**. Two players share one PlayStation and automatically add one controller for the full session. Sim racing is always solo. Membership codes are for solo sessions.
 
 ---
 

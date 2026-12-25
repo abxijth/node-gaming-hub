@@ -192,7 +192,7 @@ function OpeningHoursTab({ hours }: { hours: OpeningHourRow[] }) {
                 </TableCell>
                 <TableCell>
                   <Input
-                    className="h-9 w-28 font-mono text-sm"
+                    className="h-9 w-28 text-sm"
                     placeholder="17:00"
                     value={rows[day].open}
                     disabled={rows[day].is_closed}
@@ -201,7 +201,7 @@ function OpeningHoursTab({ hours }: { hours: OpeningHourRow[] }) {
                 </TableCell>
                 <TableCell>
                   <Input
-                    className="h-9 w-28 font-mono text-sm"
+                    className="h-9 w-28 text-sm"
                     placeholder="24:00"
                     value={rows[day].close}
                     disabled={rows[day].is_closed}

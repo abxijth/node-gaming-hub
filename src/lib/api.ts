@@ -28,13 +28,20 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return payload;
 }
 
-export async function apiPost<T>(path: string, body: Record<string, unknown>): Promise<T> {
+export async function apiPost<T>(path: string, body: Record<string, unknown>, options?: {
+  token?: string;
+  signal?: AbortSignal;
+}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(options?.token ? { authorization: `Bearer ${options.token}` } : {}),
+      },
       body: JSON.stringify(body),
+      signal: options?.signal,
     });
   } catch {
     throw new ApiClientError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection and try again.');

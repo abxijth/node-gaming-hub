@@ -694,7 +694,7 @@ export function MembershipsPage() {
                     return (
                       <TableRow key={row.id}>
                         <TableCell>
-                          <p className="font-mono text-xs font-semibold">{row.member_code}</p>
+                          <p className="text-xs font-semibold">{row.member_code}</p>
                           <p className="mt-0.5 font-medium">{row.customer?.name}</p>
                           <p className="text-xs text-muted-foreground">{row.customer?.phone}</p>
                         </TableCell>

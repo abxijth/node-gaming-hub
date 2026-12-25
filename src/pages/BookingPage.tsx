@@ -28,6 +28,7 @@ import { DataErrorState, EmptyState, PageHero } from '@/components/PublicLayout'
 import { Turnstile } from '@/components/Turnstile';
 import { ZoneIcon, zonePlayerLabel } from '@/components/ZoneCard';
 import { useSiteData } from '@/hooks/useSiteData';
+import { gameDurations, useGames } from '@/lib/games';
 import { apiPost, ApiClientError } from '@/lib/api';
 import { getSettingNumber, getSettingString } from '@/lib/content';
 import { dateKeyToDisplay, formatIstTime, upcomingDateKeys } from '@/lib/time';
@@ -49,12 +50,16 @@ function BookingSummary({
   durationMinutes,
   dateKey,
   slotLabel,
+  gameTitle,
+  extraControllers,
 }: {
   zone: Zone | null;
   players: number;
   durationMinutes: number | null;
   dateKey: string | null;
   slotLabel: string | null;
+  gameTitle: string | null;
+  extraControllers: number;
 }) {
   return (
     <Card className="p-5">
@@ -64,6 +69,12 @@ function BookingSummary({
           <dt className="text-muted-foreground">Setup</dt>
           <dd className="text-right font-medium">{zone ? zone.name : 'Not selected'}</dd>
         </div>
+        {gameTitle && <div className="flex items-center justify-between gap-3">
+          <dt className="text-muted-foreground">Game</dt><dd className="text-right font-medium">{gameTitle}</dd>
+        </div>}
+        {extraControllers > 0 && <div className="flex items-center justify-between gap-3">
+          <dt className="text-muted-foreground">Extra controllers</dt><dd className="font-medium">{extraControllers}</dd>
+        </div>}
         <div className="flex items-start justify-between gap-3">
           <dt className="text-muted-foreground">Players</dt>
           <dd className="text-right font-medium">{players}</dd>
@@ -90,6 +101,7 @@ function BookingSummary({
 
 export function BookingPage() {
   const { data, isLoading, isError, error, refetch } = useSiteData();
+  const catalogue = useGames();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -100,6 +112,7 @@ export function BookingPage() {
   const presetSlug = searchParams.get('zone');
 
   const [zoneId, setZoneId] = useState<string>('');
+  const [gameId, setGameId] = useState(() => searchParams.get('game') ?? '');
   const [players, setPlayers] = useState<number | null>(null);
   const [durationId, setDurationId] = useState<string>('');
   const [dateKey, setDateKey] = useState<string>('');
@@ -107,11 +120,14 @@ export function BookingPage() {
   const [token, setToken] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitErrorCode, setSubmitErrorCode] = useState<string | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string>(makeIdempotencyKey());
 
   const zone = zones.find((z) => z.id === zoneId) ?? null;
-  const durations = zone?.durations ?? [];
+  const extraControllers = zone?.slug === 'console-lounge' && players === 2 ? 1 : 0;
+  const games = (catalogue.data ?? []).filter((game) => game.zone_id === zoneId && game.status === 'available');
+  const game = games.find((item) => item.id === gameId) ?? null;
+  const unavailableGame = Boolean(gameId && !game && !catalogue.isPending);
+  const durations = useMemo(() => gameId && !game ? [] : gameDurations(zone, game), [zone, game, gameId]);
   const duration = durations.find((d) => d.id === durationId) ?? null;
   const maxAdvanceDays = getSettingNumber(data?.settings ?? {}, 'max_advance_days', 14);
   const dateKeys = useMemo(() => upcomingDateKeys(Math.min(Math.max(maxAdvanceDays, 1), 31)), [maxAdvanceDays]);
@@ -158,7 +174,7 @@ export function BookingPage() {
   // Clear chosen time if the selection that produced it changes.
   useEffect(() => {
     setStartsAt('');
-  }, [zoneId, players, durationId, dateKey]);
+  }, [zoneId, players, gameId, durationId, dateKey]);
 
   useEffect(() => {
     if (zone) {
@@ -172,25 +188,22 @@ export function BookingPage() {
   }, [zone?.slug]);
 
   const quoteQuery = useQuery({
-    queryKey: ['quote', zoneId, durationId, players, startsAt],
-    enabled: Boolean(zoneId && durationId && players && startsAt),
+    queryKey: ['quote', zoneId, durationId, players, startsAt, gameId, extraControllers],
+    enabled: Boolean(zoneId && duration && players && startsAt),
     queryFn: async () => {
-      setQuoteError(null);
-      try {
-        const response = await apiPost<{ quote: Quote }>('/api/quote', {
-          zone_id: zoneId,
-          duration_id: durationId,
-          players: players!,
-          starts_at: startsAt,
-        });
-        return response.quote;
-      } catch (err) {
-        setQuoteError(getErrorMessage(err));
-        throw err;
-      }
+      const response = await apiPost<{ quote: Quote }>('/api/quote', {
+        zone_id: zoneId,
+        duration_id: durationId,
+        players: players!,
+        starts_at: startsAt,
+        game_id: game?.id ?? null,
+        extra_controllers: extraControllers,
+      });
+      return response.quote;
     },
     retry: false,
   });
+  const quoteError = quoteQuery.error ? getErrorMessage(quoteQuery.error) : null;
 
   const {
     register,
@@ -211,7 +224,7 @@ export function BookingPage() {
   });
 
   const paymentMethod = watch('payment_method');
-  const membershipCode = watch('membership_code');
+  const membershipCode = extraControllers ? '' : watch('membership_code');
 
   const createBooking = useMutation({
     mutationFn: async (values: BookingDetailsValues) => {
@@ -220,11 +233,14 @@ export function BookingPage() {
         duration_id: durationId,
         players: players!,
         starts_at: startsAt,
+        game_id: game?.id ?? null,
+        extra_controllers: extraControllers,
+        expected_total_paise: quoteQuery.data?.total_paise,
         name: values.name,
         phone: values.phone,
         email: values.email ?? '',
         payment_method: values.payment_method,
-        membership_code: values.membership_code ?? '',
+        membership_code: extraControllers ? '' : values.membership_code ?? '',
         customer_notes: values.customer_notes ?? '',
         idempotency_key: idempotencyKeyRef.current,
         turnstile_token: token ?? '',
@@ -246,6 +262,7 @@ export function BookingPage() {
       const code = err instanceof ApiClientError ? err.code : null;
       setSubmitErrorCode(code);
       setServerError(getErrorMessage(err));
+      if (code === 'PRICE_CHANGED') void quoteQuery.refetch();
       if (code === 'SLOT_UNAVAILABLE') {
         setStartsAt('');
         void availabilityQuery.refetch();
@@ -262,8 +279,8 @@ export function BookingPage() {
         toast.error('Please choose an available start time.');
         return;
       }
-      if (quoteError) {
-        setServerError(quoteError);
+      if (quoteError || !quoteQuery.data || quoteQuery.isFetching) {
+        setServerError(quoteError ?? 'Please wait for the current price before booking.');
         return;
       }
       if (!token) {
@@ -354,7 +371,15 @@ export function BookingPage() {
                       key={item.id}
                       type="button"
                       variant="outline"
-                      onClick={() => setZoneId(item.id)}
+                      onClick={() => {
+                        if (item.id === zoneId) return;
+                        setZoneId(item.id);
+                        setGameId('');
+                        const next = new URLSearchParams(searchParams);
+                        next.set('zone', item.slug);
+                        next.delete('game');
+                        setSearchParams(next, { replace: true });
+                      }}
                       aria-pressed={selected}
                       className={cn(
                          'h-auto flex-col items-start gap-2 whitespace-normal p-4 text-left',
@@ -374,9 +399,27 @@ export function BookingPage() {
                 })}
               </div>
 
+              {zone && (zone.slug === 'console-lounge' || games.length > 0 || gameId) && <div className="mt-5 space-y-2">
+                <Label htmlFor="bk-game">Game</Label>
+                <select id="bk-game" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={gameId} onChange={(event) => {
+                    setGameId(event.target.value);
+                    const next = new URLSearchParams(searchParams);
+                    if (event.target.value) next.set('game', event.target.value);
+                    else next.delete('game');
+                    setSearchParams(next, { replace: true });
+                  }}>
+                  <option value="">Pick a game at the venue</option>
+                  {gameId && !game && <option value={gameId} disabled>{unavailableGame ? 'Selected game unavailable' : 'Loading game…'}</option>}
+                  {games.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                </select>
+                {unavailableGame && <p role="status" className="text-sm text-muted-foreground">Choose a different game or pick one at the venue.</p>}
+                <p className="text-xs text-muted-foreground">Games with special rates must be selected when you book.</p>
+              </div>}
+
               {zone && (
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <div className="space-y-2">
+                  {zone.min_players !== zone.max_players && <div className="space-y-2">
                     <Label>Players</Label>
                     <div className="flex h-11 items-center justify-between rounded-xl border border-white/10 bg-background/60 px-2">
                       <Button
@@ -405,7 +448,7 @@ export function BookingPage() {
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground">{zonePlayerLabel(zone)} for {zone.name}.</p>
-                  </div>
+                  </div>}
 
                   <div className="space-y-2">
                     <Label>Session length</Label>
@@ -426,7 +469,7 @@ export function BookingPage() {
                               )}
                             >
                               <span className="block font-medium">{item.label || formatDuration(item.minutes)}</span>
-                              <span className="block text-xs opacity-80">{formatPaise(item.price_paise)} / station</span>
+                              <span className="block text-xs opacity-80">{formatPaise(item.price_paise)} / person</span>
                             </Button>
                           );
                         })
@@ -442,6 +485,10 @@ export function BookingPage() {
                   </div>
                 </div>
               )}
+              {zone?.slug === 'console-lounge' && <p className="mt-5 border-t pt-4 text-sm text-muted-foreground">
+                {extraControllers ? 'One extra controller added automatically' : 'Two players share one station and use an extra controller'}
+                {' · '}{formatPaise(zone.extra_controller_paise ?? 0)} per session.
+              </p>}
             </Card>
 
             {/* Step 2: date & time */}
@@ -512,7 +559,7 @@ export function BookingPage() {
                         {availability.reason}
                       </p>
                     )}
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+                    <div role="group" aria-label="Start times" className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4 lg:grid-cols-5">
                       {availability.slots.map((slot) => {
                         const selected = slot.starts_at === startsAt;
                         return (
@@ -579,7 +626,9 @@ export function BookingPage() {
                     {errors.email && <p className="text-xs text-rose-300">{errors.email.message}</p>}
                   </div>
 
-                  <div className="space-y-2">
+                  {extraControllers ? <p className="text-xs text-muted-foreground">
+                    Membership codes can be used for solo bookings. For two players, choose a payment method below.
+                  </p> : <div className="space-y-2">
                     <Label htmlFor="bk-member">Membership code (optional)</Label>
                     <Input
                       id="bk-member"
@@ -594,7 +643,7 @@ export function BookingPage() {
                       Have prepaid hours? Enter your member code and use the same mobile number registered with your
                       membership. Session minutes are deducted when you check in.
                     </p>
-                  </div>
+                  </div>}
 
                   {!membershipCode?.trim() && (
                     <div className="space-y-2">
@@ -664,11 +713,14 @@ export function BookingPage() {
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between gap-3">
                           <span className="text-muted-foreground">
-                            {formatDuration(quote.duration_minutes)} × {quote.unit_count} station
-                            {quote.unit_count > 1 ? 's' : ''}
+                            {formatDuration(quote.duration_minutes)} · {formatPaise(quote.unit_price_paise)} × {quote.players} {quote.players === 1 ? 'player' : 'players'}
                           </span>
-                          <span>{formatPaise(quote.subtotal_paise)}</span>
+                          <span>{formatPaise(quote.subtotal_paise - (quote.controller_charge_paise ?? 0))}</span>
                         </div>
+                        {extraControllers > 0 && <div className="flex justify-between gap-2">
+                          <span>Extra controller</span>
+                          <span>{formatPaise(quote.controller_charge_paise ?? 0)}</span>
+                        </div>}
                         {quote.discount_paise > 0 && (
                           <div className="flex justify-between gap-3 text-emerald-300">
                             <span className="inline-flex items-center gap-1">
@@ -706,7 +758,7 @@ export function BookingPage() {
                     type="submit"
                     size="lg"
                     className="w-full sm:w-auto"
-                    disabled={createBooking.isPending || quoteQuery.isLoading || Boolean(quoteError) || !token}
+                     disabled={createBooking.isPending || quoteQuery.isFetching || !quoteQuery.data || Boolean(quoteError) || !token}
                   >
                     {createBooking.isPending ? (
                       <>
@@ -748,6 +800,8 @@ export function BookingPage() {
               zone={zone}
               players={players ?? 0}
               durationMinutes={duration?.minutes ?? null}
+              gameTitle={game?.title ?? null}
+              extraControllers={extraControllers}
               dateKey={dateKey || null}
               slotLabel={selectedSlot ? formatIstTime(selectedSlot.starts_at) : null}
             />

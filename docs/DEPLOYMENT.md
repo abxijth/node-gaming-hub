@@ -46,6 +46,10 @@ The database is defined by version-controlled SQL in `supabase/migrations/`:
 8. `20260101000700_reception_checkout.sql` — staff quotes, atomic walk-in checkout, and reception check-in.
 9. `20260101000800_reception_overview.sql` — station board, daily collections, payment ledger, and booking search.
 10. `20260101000900_require_staff_activation.sql` — new Auth users must be explicitly approved before they can use the workspace.
+11. `20260101001000_games.sql` — game catalogue, cover storage, per-game prices and controller rentals. Existing session rates remain active until the owner edits them.
+12. `20260101001100_wikimedia_catalogue.sql` — Wikidata identifiers and Wikimedia Commons artwork credits.
+13. `20260101001200_ps5_controller_limit.sql` — cap the PS5 controller add-on at one.
+14. `20260101001300_lounge_player_capacity.sql` — one or two players per PlayStation booking, one driver per sim booking.
 
 **Option A — Supabase CLI (recommended):**
 
@@ -218,7 +222,11 @@ npm run build
 npm run api:dev                     # wrangler pages dev dist on port 8788
 ```
 
-For production-like local API tests, point `.dev.vars` at your Supabase project with `ENVIRONMENT=development` and either real Turnstile keys or `DEV_BYPASS_CAPTCHA=true`.
+For local API tests, point `.env.local` and `.dev.vars` at a local Supabase instance, use `ENVIRONMENT=development`, and pair `VITE_TURNSTILE_SITE_KEY=dev-bypass` with `DEV_BYPASS_CAPTCHA=true`. Apply the migrations and `supabase/seed.sql`, then run `supabase/fixtures/lounge_pricing.sql` against the **local** database if you want to preview the owner's proposed rates. The fixture also switches the start-time grid to five minutes and lists GTA VI as Coming soon.
+
+Game search uses the public Wikidata and Wikimedia Commons APIs; no provider credentials or account are needed. The game editor looks up artwork on selection and saves attribution for supported reusable Commons files. If there is no reusable image, owners can upload a cover they have permission to use or leave the placeholder.
+
+To provision the approved launch catalogue on a fresh deployment, apply `supabase/fixtures/lounge_pricing.sql` followed by `supabase/fixtures/launch_catalogue.sql`. These are one-time data changes: do not reapply them over catalogue or rate edits made by the owner.
 
 ### 3.5 Custom domain
 

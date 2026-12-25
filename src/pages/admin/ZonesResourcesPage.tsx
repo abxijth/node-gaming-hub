@@ -177,15 +177,15 @@ function ZoneEditorDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="z-min">Min players</Label>
-            <Input id="z-min" type="number" min={1} value={minPlayers} onChange={(e) => setMinPlayers(e.target.value)} />
+            <Input id="z-min" type="number" min={1} value={minPlayers} disabled={slug === 'console-lounge' || slug === 'sim-racing'} onChange={(e) => setMinPlayers(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="z-max">Max players</Label>
-            <Input id="z-max" type="number" min={1} value={maxPlayers} onChange={(e) => setMaxPlayers(e.target.value)} />
+            <Input id="z-max" type="number" min={1} value={maxPlayers} disabled={slug === 'console-lounge' || slug === 'sim-racing'} onChange={(e) => setMaxPlayers(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="z-ppr">Players per station</Label>
-            <Input id="z-ppr" type="number" min={1} value={playersPerResource} onChange={(e) => setPlayersPerResource(e.target.value)} />
+            <Input id="z-ppr" type="number" min={1} value={playersPerResource} disabled={slug === 'console-lounge' || slug === 'sim-racing'} onChange={(e) => setPlayersPerResource(e.target.value)} />
             <p className="text-xs text-muted-foreground">PC = 1, Console = 4, VR = 1. Units are calculated automatically.</p>
           </div>
           <div className="space-y-2">
@@ -439,7 +439,7 @@ export function ZonesResourcesPage() {
                       <TableBody>
                         {zoneResources.map((resource) => (
                           <TableRow key={resource.id}>
-                            <TableCell className="font-mono text-xs font-semibold">{resource.code}</TableCell>
+                            <TableCell className="font-semibold">{resource.code}</TableCell>
                             <TableCell>{resource.name}</TableCell>
                             <TableCell className="text-xs text-muted-foreground">{resource.description ?? '—'}</TableCell>
                             <TableCell className="text-xs">{resource.sort_order}</TableCell>

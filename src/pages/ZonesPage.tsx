@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DataErrorState, EmptyState, PageHero } from '@/components/PublicLayout';
 import { ZoneIcon, zonePlayerLabel } from '@/components/ZoneCard';
 import { useSiteData } from '@/hooks/useSiteData';
+import { gameDurations } from '@/lib/games';
 import { formatDuration, formatPaise } from '@/lib/utils';
 
 export function ZonesPage() {
@@ -15,7 +16,7 @@ export function ZonesPage() {
 
   return (
     <>
-      <PageHero title="Our setups" subtitle="PlayStation and sim racing. Session prices are per setup." />
+      <PageHero title="Our setups" subtitle="PlayStation and sim racing. Session prices are per person." />
       <section className="section container">
         {isPending ? (
           <div className="grid gap-4 md:grid-cols-2" role="status" aria-label="Loading setups">
@@ -29,7 +30,7 @@ export function ZonesPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {zones.map((zone) => {
-              const rates = zone.durations ?? [];
+              const rates = gameDurations(zone);
               const setupCount = zone.resources?.length ?? 0;
               return (
                 <Card key={zone.id} id={zone.slug} className="flex scroll-mt-24 flex-col">
@@ -53,6 +54,10 @@ export function ZonesPage() {
                         ))}
                       </dl>
                     ) : <p className="text-sm text-muted-foreground">Contact the lounge for sessions and rates.</p>}
+                    {zone.slug === 'console-lounge' && <p className="text-sm text-muted-foreground">
+                      Standard rates. See the <Link to="/games" className="text-primary underline">games catalogue</Link> for title-specific prices.
+                      {` Two-player sessions add an extra controller for ${formatPaise(zone.extra_controller_paise ?? 0)}.`}
+                    </p>}
                   </CardContent>
                   <CardFooter>
                     {rates.length && setupCount ? (

@@ -233,7 +233,7 @@ export function CalendarPage() {
                         return (
                           <div key={resource.id} className="flex border-b border-white/[0.04] last:border-0">
                             <div className="sticky left-0 z-10 flex w-[130px] shrink-0 flex-col justify-center bg-card/95 px-3 py-3 backdrop-blur">
-                              <span className="font-mono text-xs font-semibold">{resource.code}</span>
+                              <span className="text-xs font-semibold">{resource.code}</span>
                               <span className="truncate text-[10px] text-muted-foreground">{resource.name}</span>
                             </div>
                             <div

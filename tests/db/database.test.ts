@@ -222,6 +222,101 @@ beforeEach(async () => {
   await resetOperationalData();
 });
 
+describe('game catalogue pricing', () => {
+  const gameId = 'fd4817d2-83b8-445a-9503-720367483601';
+  const fixture = () => fs.readFileSync(path.resolve('supabase/fixtures/lounge_pricing.sql'), 'utf8');
+
+  it('uses the same premium rate online and at Reception, and stores the amount and title', async () => {
+    await runAs('postgres', null, async (client) => {
+      await client.query(fixture());
+      await client.query("update games set status = 'available' where id = $1", [gameId]);
+      const { rows: [duration] } = await client.query(
+        'select id from zone_durations where zone_id = $1 and minutes = 30', [ZONE.console],
+      );
+      const options = { zone_id: ZONE.console, duration_id: duration.id, game_id: gameId, players: 2, extra_controllers: 0 };
+      const start = futureSlot();
+      await client.query('set local role service_role');
+      const { rows: [online] } = await client.query('select create_online_booking($1) as booking', [
+        bookingPayload({ ...options, starts_at: start, expected_total_paise: 31800 }),
+      ]);
+      expect(online.booking).toMatchObject({
+        game_title: 'Grand Theft Auto VI', total_paise: 31800, unit_count: 1, extra_controllers: 1, controller_charge_paise: 6000,
+      });
+
+      await client.query('set local role authenticated');
+      await client.query("select set_config('request.jwt.claim.sub', $1, true)", [STAFF_ID]);
+      const { rows: [desk] } = await client.query(
+        'select admin_quote_walk_in($1,$2,2,$3,null,null,$4,0) as quote',
+        [ZONE.console, duration.id, start, gameId],
+      );
+      expect(desk.quote.due_paise).toBe(31800);
+      const { rows: [reserved] } = await client.query(
+        'select admin_checkout_walk_in($1,$2,31800,false) as booking',
+        [{ ...options, starts_at: start, name: 'Desk Preview', payment_method: 'cash', payment_confirmed: true },
+          crypto.randomUUID()],
+      );
+      expect(reserved.booking).toMatchObject({ total_paise: 31800, amount_paid_paise: 31800, game_id: gameId });
+
+      await client.query("select set_config('request.jwt.claim.sub', $1, true)", [OWNER_ID]);
+      await client.query(
+        `update games set title = 'Updated game title', rates_paise = '{"30":15900}' where id = $1`, [gameId],
+      );
+      const { rows: [moved] } = await client.query('select admin_reschedule_booking($1,$2) as booking', [
+        online.booking.id, { starts_at: futureSlot(3) },
+      ]);
+      expect(moved.booking).toMatchObject({ total_paise: 31800, game_title: 'Grand Theft Auto VI' });
+
+      await client.query("select set_config('request.jwt.claim.sub', $1, true)", [STAFF_ID]);
+      expect((await client.query('delete from games where id = $1', [gameId])).rowCount).toBe(0);
+      await client.query("select set_config('request.jwt.claim.sub', $1, true)", [OWNER_ID]);
+      expect((await client.query('delete from games where id = $1', [gameId])).rowCount).toBe(1);
+
+      const { rows: [afterDelete] } = await client.query('select admin_reschedule_booking($1,$2) as booking', [
+        online.booking.id, { starts_at: futureSlot(4) },
+      ]);
+      expect(afterDelete.booking).toMatchObject({ game_id: null, total_paise: 31800, game_title: 'Grand Theft Auto VI' });
+      const { rows: [paidBooking] } = await client.query(
+        'select game_id, total_paise, amount_paid_paise from bookings where id = $1', [reserved.booking.id],
+      );
+      expect(paidBooking).toMatchObject({ game_id: null, total_paise: 31800, amount_paid_paise: 31800 });
+      await client.query('savepoint deleted_game');
+      await expectDbError(client.query('select admin_reschedule_booking($1,$2)', [
+        online.booking.id, { players: 1 },
+      ]), 'GAME_UNAVAILABLE');
+      await client.query('rollback to savepoint deleted_game');
+    }, { commit: false });
+  });
+
+  it('rejects premium-only lengths at standard rates and refuses to quote coming-soon games', async () => {
+    await runAs('postgres', null, async (client) => {
+      await client.query(fixture());
+      await client.query("insert into games (zone_id, title) values ($1, 'Hidden test game')", [ZONE.console]);
+      await client.query('set local role anon');
+      const { rows: visibleGames } = await client.query('select title from games');
+      expect(visibleGames).toEqual([{ title: 'Grand Theft Auto VI' }]);
+      await client.query('reset role');
+
+      const { rows: [sim] } = await client.query(
+        'select public_get_availability($1, $2, 10, 1) as availability', [ZONE.sim, istDateKey(2)],
+      );
+      expect(sim.availability.duration_minutes).toBe(10);
+      expect(sim.availability.slots.some((slot: { available: boolean }) => slot.available)).toBe(true);
+
+      const { rows: [duration] } = await client.query(
+        'select id from zone_durations where zone_id = $1 and minutes = 15', [ZONE.console],
+      );
+      const quote = (game: string | null) => client.query('select get_booking_quote($1,$2,1,$3,$4,0)', [
+        ZONE.console, duration.id, futureSlot(), game,
+      ]);
+      await client.query('savepoint invalid_length');
+      await expectDbError(quote(null), 'DURATION_NOT_FOUND');
+      await client.query('rollback to savepoint invalid_length');
+      await expectDbError(quote(gameId), 'GAME_UNAVAILABLE');
+      await client.query('rollback to savepoint invalid_length');
+    }, { commit: false });
+  });
+});
+
 describe('lounge catalogue', () => {
   it('publishes three PlayStation setups and one sim rig', async () => {
     const { rows } = await runAs('anon', null, (client) => client.query(`
@@ -250,7 +345,7 @@ describe('reception checkout', () => {
       duration_id: DURATION.console60,
       starts_at: futureSlot(),
       name: 'Desk customer',
-      players: 2,
+      players: 1,
       payment_method: 'cash',
       payment_confirmed: true,
       ...overrides,
@@ -297,6 +392,7 @@ describe('reception checkout', () => {
   it('uses membership minutes at check-in and never records a cash payment for the session', async () => {
     const member = await activateMembership();
     const payload = deskPayload({ membership_code: member.member_code, phone: '9876543210', payment_confirmed: false });
+    await expectDbError(submit(crypto.randomUUID(), { ...payload, players: 2 }, 0), 'MEMBERSHIP_CONTROLLERS');
     const booking = await submit(crypto.randomUUID(), payload, 0);
     expect(booking).toMatchObject({
       payment_method: 'membership', membership_id: member.id, membership_minutes: 60, membership_deducted: false,
@@ -375,11 +471,9 @@ describe('pricing engine', () => {
       expect(pcSaturday).toMatchObject({ subtotal_paise: 10000, discount_paise: 0, total_paise: 10000 });
       expect(pcSaturday.promotion_name).toBeNull();
 
-      // Console seats 4 players per station: 2 or 4 players both need one unit.
+      // Two people pay two player rates while sharing one station.
       const consoleTwo = await quote(ZONE.console, DURATION.console60, 2, '2026-12-19T12:00:00Z');
-      const consoleFour = await quote(ZONE.console, DURATION.console60, 4, '2026-12-19T12:00:00Z');
-      expect(consoleTwo).toMatchObject({ unit_count: 1, subtotal_paise: 15000, discount_paise: 0, total_paise: 15000 });
-      expect(consoleFour).toMatchObject({ unit_count: 1, subtotal_paise: 15000, discount_paise: 0, total_paise: 15000 });
+      expect(consoleTwo).toMatchObject({ unit_count: 1, extra_controllers: 1, subtotal_paise: 30000, discount_paise: 0, total_paise: 30000 });
 
       // VR is a 20-minute session for one player.
       const vr = await quote(ZONE.sim, DURATION.sim20, 1, '2026-12-19T12:00:00Z');
@@ -395,7 +489,7 @@ describe('pricing engine', () => {
 
   it('enforces player limits and zone/duration consistency', async () => {
     await expectDbError(
-      runAs('postgres', null, (c) => c.query('select get_booking_quote($1,$2,5,$3)', [ZONE.console, DURATION.console60, '2026-12-19T12:00:00Z'])),
+      runAs('postgres', null, (c) => c.query('select get_booking_quote($1,$2,3,$3)', [ZONE.console, DURATION.console60, '2026-12-19T12:00:00Z'])),
       'INVALID_PLAYERS',
     );
     await expectDbError(
@@ -442,8 +536,8 @@ describe('pricing engine', () => {
         );
         const consoleTwo = await quote(ZONE.console, DURATION.console60, 2, '2026-12-19T12:00:00Z');
         expect(consoleTwo.discount_paise).toBe(4000); // only 'Half off cap' (Sat) applies to 2 players
-        const consoleFour = await quote(ZONE.console, DURATION.console60, 4, '2026-12-19T12:00:00Z');
-        expect(consoleFour).toMatchObject({ subtotal_paise: 15000, discount_paise: 4000, promotion_name: 'Half off cap' }); // 20% = 3000 < 4000 cap
+        const pcFour = await quote(ZONE.pc, DURATION.pc60, 4, '2026-12-19T12:00:00Z');
+        expect(pcFour).toMatchObject({ subtotal_paise: 40000, discount_paise: 8000, promotion_name: 'Squad four' });
         await client.query("delete from promotions where name in ('Half off cap', 'Squad four')");
 
         // Date validity window.
@@ -660,13 +754,13 @@ describe('booking creation, allocation and concurrency', () => {
       bookingPayload({
         zone_id: ZONE.console,
         duration_id: DURATION.console60,
-        players: 4,
+        players: 2,
         phone: '9345678901',
         idempotency_key: 'console-same-time',
       }),
     );
     expect(consoleBooking.status).toBe('pending');
-    expect(consoleBooking.total_paise).toBe(15000);
+    expect(consoleBooking.total_paise).toBe(30000);
   });
 
   it('serialises concurrent attempts for the same resource and lets exactly one succeed', async () => {
@@ -891,7 +985,7 @@ describe('status transitions, history and rescheduling', () => {
     });
     expect(unpaidWalkIn.status).toBe('confirmed');
     expect(unpaidWalkIn.payment_status).toBe('unpaid');
-    expect(unpaidWalkIn.balance_paise).toBe(15000);
+    expect(unpaidWalkIn.balance_paise).toBe(30000);
   });
 
   it('reschedules bookings atomically, recalculates pricing and rejects pending payments', async () => {

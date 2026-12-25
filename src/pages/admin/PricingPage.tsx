@@ -54,6 +54,7 @@ function DurationEditorDialog({
   const [label, setLabel] = useState('');
   const [sortOrder, setSortOrder] = useState('0');
   const [active, setActive] = useState(true);
+  const [standard, setStandard] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -64,6 +65,7 @@ function DurationEditorDialog({
     setLabel(duration?.label ?? '');
     setSortOrder(String(duration?.sort_order ?? 0));
     setActive(duration?.is_active ?? true);
+    setStandard(duration?.is_standard ?? true);
     setError(null);
   }, [open, duration]);
 
@@ -80,7 +82,8 @@ function DurationEditorDialog({
         price_paise: rupeesToPaise(price),
         label: label.trim() || null,
         sort_order: Number(sortOrder) || 0,
-        is_active: active,
+          is_active: active,
+          is_standard: standard,
       };
       const { error: err } = duration
         ? await supabase.from('zone_durations').update(payload).eq('id', duration.id)
@@ -103,7 +106,7 @@ function DurationEditorDialog({
         <DialogHeader>
           <DialogTitle>{duration ? 'Edit session pricing' : 'Add session length'}</DialogTitle>
           <DialogDescription>
-            Price is per station (resource unit) for the full session. Total price is multiplied by the stations needed for the group.
+            Enter the price per person for the full session.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -112,8 +115,8 @@ function DurationEditorDialog({
             <Input id="dur-minutes" type="number" min={10} max={720} step={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="dur-price">Price per station (₹)</Label>
-            <Input id="dur-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <Label htmlFor="dur-price">Price per person (₹)</Label>
+            <Input id="dur-price" inputMode="decimal" value={price} disabled={!standard} onChange={(e) => setPrice(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="dur-label">Display label (optional)</Label>
@@ -127,6 +130,11 @@ function DurationEditorDialog({
             <Label htmlFor="dur-active">Bookable on website</Label>
             <Switch id="dur-active" checked={active} onCheckedChange={setActive} />
           </div>
+          <div className="flex items-center justify-between rounded-xl border px-3 py-2.5 sm:col-span-2">
+            <Label htmlFor="dur-standard">Include in standard setup rates</Label>
+            <Switch id="dur-standard" checked={standard} onCheckedChange={setStandard} />
+          </div>
+          {!standard && <p className="text-xs text-muted-foreground sm:col-span-2">This length can only be booked for a game with an explicit price.</p>}
         </div>
         {error && (
           <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
@@ -535,7 +543,7 @@ export function PricingPage() {
                       <TableRow key={duration.id}>
                         <TableCell className="font-medium">{formatDuration(duration.minutes)}</TableCell>
                         <TableCell className="text-muted-foreground">{duration.label || '—'}</TableCell>
-                        <TableCell className="font-medium">{formatPaise(duration.price_paise)}</TableCell>
+                         <TableCell className="font-medium">{duration.is_standard === false ? 'Game-specific' : formatPaise(duration.price_paise)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">{duration.sort_order}</TableCell>
                         <TableCell>
                           <Switch

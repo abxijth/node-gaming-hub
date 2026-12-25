@@ -264,7 +264,7 @@ export function PaymentsPage() {
                    <TableCell className="whitespace-nowrap text-right font-medium">{formatPaise(row.amount_paise)}</TableCell>
                   <TableCell>
                     <p className="text-xs font-semibold uppercase">{row.method}</p>
-                    {row.reference && <p className="font-mono text-xs text-muted-foreground">{row.reference}</p>}
+                    {row.reference && <p className="text-xs text-muted-foreground">{row.reference}</p>}
                     {row.notes && <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-muted-foreground" title={row.notes}>{row.notes}</p>}
                   </TableCell>
                   <TableCell>

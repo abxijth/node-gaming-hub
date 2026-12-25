@@ -89,8 +89,8 @@ const ZONES = [
     image_url: null,
     accent: 'violet',
     min_players: 1,
-    max_players: 4,
-    players_per_resource: 4,
+    max_players: 2,
+    players_per_resource: 2,
     sort_order: 1,
     is_active: true,
   },
@@ -381,6 +381,8 @@ const DEMO_BOOKING = {
 };
 
 type MockBooking = Omit<typeof DEMO_BOOKING, 'customer_email' | 'customer_notes' | 'expires_at' | 'checked_in_at' | 'completed_at' | 'cancelled_at'> & {
+  extra_controllers?: number;
+  controller_charge_paise?: number;
   customer_email: string | null;
   customer_notes: string | null;
   expires_at: string | null;
@@ -690,9 +692,12 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
       }
       if (fn === 'admin_quote_walk_in') {
         const duration = DURATIONS.find((item) => item.id === args.p_duration_id)!;
+        const players = Number(args.p_players);
+        const controllerCharge = args.p_zone_id === ZONE_IDS.console && players === 2 ? 6000 : 0;
         await json(route, 200, {
           unit_count: 1, available_stations: RESOURCES.filter((entry) => entry.zone_id === args.p_zone_id).length,
-          due_paise: args.p_membership_code ? 0 : duration.price_paise,
+          due_paise: args.p_membership_code ? 0 : duration.price_paise * players + controllerCharge,
+          players, unit_price_paise: duration.price_paise, controller_charge_paise: controllerCharge,
           discount_paise: 0, membership_minutes: args.p_membership_code ? duration.minutes : 0,
           ends_at: new Date(Date.parse(String(args.p_starts_at)) + duration.minutes * 60_000).toISOString(),
         });
@@ -729,7 +734,7 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
           source: 'walk_in', customer_name: String(payload.name), customer_phone: String(payload.phone),
           starts_at: startsAt, ends_at: endsAt, players: Number(payload.players), unit_count: units,
           zone, duration, resources: stations, booking_resources: stations.map((resource) => ({ resource, is_active: true })),
-          total_paise: duration.price_paise, amount_paid_paise: paid, balance_paise: due - paid,
+          total_paise: due, amount_paid_paise: paid, balance_paise: due - paid,
           payment_status: due > paid ? 'unpaid' : 'paid',
           payment_method: payload.membership_code ? 'membership' : String(payload.payment_method),
         };
@@ -898,7 +903,8 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
       const duration = DURATIONS.find((item) => item.id === body.duration_id) ?? DURATIONS[0];
       const players = Number(body.players ?? 1);
       const units = Math.ceil(players / zone.players_per_resource);
-      const subtotal = duration.price_paise * units;
+      const controllerCharge = zone.id === ZONE_IDS.console && players === 2 ? 6000 : 0;
+      const subtotal = duration.price_paise * players + controllerCharge;
       await json(route, 200, {
         quote: {
           zone_id: zone.id,
@@ -907,6 +913,7 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
           players,
           unit_count: units,
           unit_price_paise: duration.price_paise,
+          controller_charge_paise: controllerCharge,
           subtotal_paise: subtotal,
           discount_paise: 0,
           total_paise: subtotal,
@@ -934,7 +941,8 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
       const duration = DURATIONS.find((item) => item.id === payload.duration_id) ?? DURATIONS[0];
       const players = Number(payload.players ?? 1);
       const units = Math.ceil(players / zone.players_per_resource);
-      const subtotal = duration.price_paise * units;
+      const controllerCharge = zone.id === ZONE_IDS.console && players === 2 ? 6000 : 0;
+      const subtotal = duration.price_paise * players + controllerCharge;
       const startsAt = payload.starts_at;
       const endsAt = new Date(new Date(startsAt).getTime() + duration.minutes * 60_000).toISOString();
       const paymentMethod = payload.membership_code?.trim() ? 'membership' : payload.payment_method;
@@ -955,6 +963,8 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
         customer_email: payload.email || null,
         players,
         unit_count: units,
+        extra_controllers: controllerCharge ? 1 : 0,
+        controller_charge_paise: controllerCharge,
         starts_at: startsAt,
         ends_at: endsAt,
         subtotal_paise: subtotal,

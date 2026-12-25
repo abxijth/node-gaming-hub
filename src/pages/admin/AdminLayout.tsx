@@ -26,6 +26,7 @@ const sections = [
   { label: 'Settings', ownerOnly: true, pages: [
     { path: '/admin/zones', label: 'Equipment' },
     { path: '/admin/pricing', label: 'Rates & offers' },
+    { path: '/admin/games', label: 'Games' },
     { path: '/admin/hours', label: 'Hours & rules' },
     { path: '/admin/content', label: 'Website' },
     { path: '/admin/staff', label: 'Staff access' },

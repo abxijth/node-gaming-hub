@@ -30,6 +30,7 @@ import { friendlyError, rpc, todayIst } from '@/lib/admin';
 import { ALLOWED_NEXT_STATUSES, PAYMENT_METHOD_LABELS } from '@/lib/bookingStatus';
 import { downloadCsv } from '@/lib/csv';
 import { getSettingString } from '@/lib/content';
+import { useGames } from '@/lib/games';
 import { supabase } from '@/lib/supabase';
 import { formatIstDateTime, formatIstRange } from '@/lib/time';
 import type { AvailabilityResponse, Booking, BookingStatus, Payment, Quote } from '@/lib/types';
@@ -51,6 +52,10 @@ interface AdminBookingRow {
   customer_email: string | null;
   players: number;
   unit_count: number;
+  game_id?: string | null;
+  game_title?: string | null;
+  extra_controllers?: number;
+  controller_charge_paise?: number;
   starts_at: string;
   ends_at: string;
   subtotal_paise: number;
@@ -107,6 +112,10 @@ function RescheduleDialog({
   const [dateKey, setDateKey] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const catalogue = useGames();
+  const game = catalogue.data?.find((item) =>
+    item.id === booking?.game_id && item.zone_id === booking.zone?.id && item.status === 'available');
+  const timeOnly = Boolean(booking?.game_title && !game);
 
   const durationsQuery = useQuery({
     queryKey: ['admin-zone-durations', booking?.zone?.id],
@@ -114,7 +123,7 @@ function RescheduleDialog({
     queryFn: async () => {
       const { data, error: err } = await supabase
         .from('zone_durations')
-        .select('id, zone_id, minutes, price_paise, label, is_active, sort_order')
+        .select('id, zone_id, minutes, price_paise, label, is_active, sort_order, is_standard')
         .eq('zone_id', booking!.zone!.id)
         .eq('is_active', true)
         .order('sort_order');
@@ -134,7 +143,14 @@ function RescheduleDialog({
     setError(null);
   }, [booking]);
 
-  const duration = (durationsQuery.data ?? []).find((d) => d.id === durationId) ?? null;
+  const durations = (durationsQuery.data ?? []).filter((item) => {
+    if (item.id === booking?.duration?.id) return true;
+    if (timeOnly) return false;
+    return game?.rates_paise ? game.rates_paise[item.minutes] !== undefined : item.is_standard !== false;
+  });
+  const duration = durations.find((d) => d.id === durationId) ?? null;
+  const preserveTotal = Boolean((booking?.game_title || booking?.extra_controllers) &&
+    durationId === booking?.duration?.id && Number(players) === booking?.players);
 
   const availability = useQuery({
     queryKey: ['admin-reschedule-availability', booking?.zone?.id, dateKey, duration?.minutes, players],
@@ -153,14 +169,16 @@ function RescheduleDialog({
   });
 
   const quote = useQuery({
-    queryKey: ['admin-reschedule-quote', booking?.zone?.id, durationId, players, startsAt],
-    enabled: Boolean(booking && durationId && startsAt && Number(players) > 0),
+    queryKey: ['admin-reschedule-quote', booking?.id, durationId, players, startsAt],
+    enabled: Boolean(booking && durationId && startsAt && Number(players) > 0 && !preserveTotal),
     queryFn: async () => {
       const response = await apiPost<{ quote: Quote }>('/api/quote', {
         zone_id: booking!.zone!.id,
         duration_id: durationId,
         players: Number(players),
         starts_at: startsAt,
+        game_id: booking!.game_id ?? null,
+        extra_controllers: booking!.extra_controllers ?? 0,
       });
       return response.quote;
     },
@@ -204,14 +222,14 @@ function RescheduleDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label>Session length</Label>
-            <Select value={durationId} onValueChange={(value) => { setDurationId(value); setStartsAt(''); }}>
+            <Select value={durationId} disabled={timeOnly} onValueChange={(value) => { setDurationId(value); setStartsAt(''); }}>
               <SelectTrigger>
                 <SelectValue placeholder="Select length" />
               </SelectTrigger>
               <SelectContent>
-                {(durationsQuery.data ?? []).map((d) => (
+                {durations.map((d) => (
                   <SelectItem key={d.id} value={d.id}>
-                    {d.label || formatDuration(d.minutes)} — {formatPaise(d.price_paise)}
+                    {d.label || formatDuration(d.minutes)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -224,6 +242,7 @@ function RescheduleDialog({
               type="number"
               min={1}
               value={players}
+              disabled={timeOnly}
               onChange={(e) => { setPlayers(e.target.value); setStartsAt(''); }}
             />
           </div>
@@ -276,7 +295,11 @@ function RescheduleDialog({
             </div>
           </div>
         </div>
-        {quote.data && (
+        {timeOnly && <p className="text-sm text-muted-foreground">This game is no longer bookable. You can still move the session to a new time at the original price.</p>}
+        {preserveTotal && startsAt && booking && <p className="rounded-xl border p-3 text-sm">
+          Original booking total: {formatPaise(booking.total_paise)}
+        </p>}
+        {!preserveTotal && quote.data && (
           <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-background/40 px-4 py-3 text-sm">
             <span className="text-muted-foreground">New total</span>
             <span className="font-semibold">
@@ -289,6 +312,7 @@ function RescheduleDialog({
             </span>
           </div>
         )}
+        {quote.isError && !preserveTotal && <p role="alert" className="text-sm text-destructive">{friendlyError(quote.error)}</p>}
         {error && (
           <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
             {error}
@@ -298,7 +322,8 @@ function RescheduleDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending || !startsAt}>
+          <Button type="button" onClick={() => mutation.mutate()}
+            disabled={mutation.isPending || !startsAt || (!preserveTotal && (!quote.data || quote.isError || quote.isFetching))}>
             {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Confirm reschedule
           </Button>
         </DialogFooter>
@@ -522,6 +547,7 @@ function BookingDetailDialog({
                   <p className="mt-1 font-medium">
                     {booking.zone?.name} · {booking.duration ? formatDuration(booking.duration.minutes) : '—'}
                   </p>
+                  {booking.game_title && <p className="font-medium">{booking.game_title}</p>}
                   <p className="text-muted-foreground">{formatIstRange(booking.starts_at, booking.ends_at)} IST</p>
                   <p className="text-muted-foreground">
                     {booking.players} player{booking.players > 1 ? 's' : ''} · {booking.unit_count} station{booking.unit_count > 1 ? 's' : ''}
@@ -536,7 +562,7 @@ function BookingDetailDialog({
                     {booking.booking_resources.map((row, index) => (
                       <span
                         key={`${row.resource?.id ?? index}`}
-                        className={`rounded-md border px-2 py-0.5 font-mono text-xs ${
+                        className={`rounded-md border px-2 py-0.5 text-xs ${
                           row.is_active ? 'border-white/15 text-foreground' : 'border-white/[0.06] text-muted-foreground line-through'
                         }`}
                       >
@@ -550,9 +576,13 @@ function BookingDetailDialog({
               <div className="grid gap-4 border-y py-4 sm:grid-cols-2">
                 <div className="space-y-1">
                   <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span>{formatPaise(booking.subtotal_paise)}</span>
+                    <span className="text-muted-foreground">{booking.extra_controllers ? 'Session' : 'Subtotal'}</span>
+                    <span>{formatPaise(booking.subtotal_paise - (booking.controller_charge_paise ?? 0))}</span>
                   </div>
+                  {Boolean(booking.extra_controllers) && <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Extra controllers × {booking.extra_controllers}</span>
+                    <span>{formatPaise(booking.controller_charge_paise ?? 0)}</span>
+                  </div>}
                   {booking.discount_paise > 0 && (
                     <div className="flex justify-between gap-3 text-emerald-300">
                       <span>{booking.promotion_name ?? 'Discount'}</span>
@@ -604,7 +634,7 @@ function BookingDetailDialog({
                           <p className="font-medium text-foreground">
                             {formatPaise(payment.amount_paise)} · {payment.method.toUpperCase()} · {payment.status.replace(/_/g, ' ')}
                           </p>
-                          {payment.reference && <p className="font-mono text-muted-foreground">Ref: {payment.reference}</p>}
+                          {payment.reference && <p className="text-muted-foreground">Ref: {payment.reference}</p>}
                           <p className="text-muted-foreground">{formatIstDateTime(payment.created_at)}</p>
                         </div>
                       </li>
@@ -899,7 +929,7 @@ export function BookingsPage() {
                     return (
                       <TableRow key={row.id}>
                         <TableCell>
-                          <p className="font-mono text-xs font-semibold">{row.reference}</p>
+                          <p className="text-xs font-semibold">{row.reference}</p>
                           <p className="mt-0.5 text-[11px] capitalize text-muted-foreground">{row.source.replace('_', ' ')}</p>
                         </TableCell>
                         <TableCell>
@@ -908,6 +938,7 @@ export function BookingsPage() {
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           <p className="font-medium">{row.zone?.name ?? '—'}</p>
+                          {row.game_title && <p className="text-sm text-muted-foreground">{row.game_title}</p>}
                           <p className="text-xs text-muted-foreground">
                             {formatIstDateTime(row.starts_at)}
                           </p>

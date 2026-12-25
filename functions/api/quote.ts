@@ -9,6 +9,8 @@ const quoteSchema = z.object({
   duration_id: z.string().uuid(),
   players: z.number().int().min(1).max(100),
   starts_at: startsAtSchema,
+  game_id: z.string().uuid().nullish(),
+  extra_controllers: z.number().int().min(0).max(12).default(0),
 });
 
 export const onRequest: Handler = async (context) => {
@@ -27,6 +29,8 @@ export const onRequest: Handler = async (context) => {
       p_duration_id: parsed.data.duration_id,
       p_players: parsed.data.players,
       p_starts_at: parsed.data.starts_at,
+      p_game_id: parsed.data.game_id ?? null,
+      p_extra_controllers: parsed.data.extra_controllers,
     });
     if (error) throw error;
     return json({ quote: data });
