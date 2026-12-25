@@ -1,11 +1,13 @@
 import lounge from '@/assets/venue/lounge.webp';
 import playstation from '@/assets/venue/playstation-area.webp';
 import racing from '@/assets/venue/sim-racing-rig.webp';
+import entrance from '@/assets/venue/entrance.webp';
 
 export const venuePhotos = {
   lounge,
   playstation,
   racing,
+  entrance,
 } as const;
 
 /** Use the configured zone photo when available, otherwise the matching venue photo. */

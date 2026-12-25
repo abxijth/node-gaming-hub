@@ -17,6 +17,7 @@ import { getSettingString } from '@/lib/content';
 import { openingHoursSummary } from '@/lib/time';
 import { contactSchema, type ContactFormValues } from '@/lib/validation';
 import { getErrorMessage } from '@/lib/utils';
+import { venuePhotos } from '@/lib/venueMedia';
 import { toWhatsAppNumber } from '@/lib/whatsapp';
 
 export function ContactPage() {
@@ -81,7 +82,7 @@ export function ContactPage() {
                 {directions && <Button size="sm" variant="outline" asChild>
                   <a href={directions} target="_blank" rel="noreferrer">Get directions <ArrowUpRight aria-hidden="true" /></a>
                 </Button>}
-                <VenuePhoto scene="entrance" title="What to look for when you arrive" />
+                <VenuePhoto scene="entrance" title="What to look for when you arrive" src={venuePhotos.entrance} />
                 {hourRows.length > 0 && <h3 className="pt-3 font-semibold">Opening hours</h3>}
                 <dl className="divide-y">
                   {hourRows.map(({ label, value }) => (

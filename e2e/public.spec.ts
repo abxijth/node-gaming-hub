@@ -28,7 +28,7 @@ test.describe('public website smoke', () => {
     await expect(page.getByLabel('Mobile number')).toBeVisible();
   });
 
-  test('venue photos replace the lounge and setup placeholders', async ({ page }) => {
+  test('venue photos replace the lounge, setup and contact placeholders', async ({ page }) => {
     await page.goto('/');
     const venue = page.getByRole('region', { name: 'Inside Node Gaming Hub' });
     await expect(venue.getByRole('figure')).toHaveCount(3);
@@ -51,6 +51,15 @@ test.describe('public website smoke', () => {
       const box = await image.boundingBox();
       expect(box!.width / box!.height).toBeCloseTo(16 / 9, 1);
     }
+    await expect(page.getByText('Photo placeholder')).toHaveCount(0);
+
+    await page.goto('/contact');
+    const entrance = page.getByRole('img', { name: 'What to look for when you arrive' });
+    await entrance.scrollIntoViewIfNeeded();
+    await expect.poll(() => entrance.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(entrance).toHaveCSS('object-fit', 'contain');
+    const entranceBox = await entrance.boundingBox();
+    expect(entranceBox!.width / entranceBox!.height).toBeCloseTo(16 / 9, 1);
     await expect(page.getByText('Photo placeholder')).toHaveCount(0);
   });
 
