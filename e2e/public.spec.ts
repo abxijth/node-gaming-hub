@@ -63,6 +63,33 @@ test.describe('public website smoke', () => {
     await expect(page.getByText('Photo placeholder')).toHaveCount(0);
   });
 
+  test('contact methods stack cleanly into mobile rows with colourful icons', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/contact');
+    const main = page.locator('#main');
+    const links = [
+      main.getByRole('link', { name: /Call us/ }),
+      main.getByRole('link', { name: /WhatsApp/ }),
+      main.getByRole('link', { name: /Email us/ }),
+      main.getByRole('link', { name: /Instagram/ }),
+    ];
+    const boxes = [];
+    for (const link of links) {
+      await expect(link).toBeVisible();
+      const icon = link.locator('span[aria-hidden="true"]').first();
+      expect(await icon.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain('linear-gradient');
+      boxes.push((await link.boundingBox())!);
+    }
+    for (let i = 1; i < boxes.length; i++) {
+      expect(boxes[i].y).toBeGreaterThan(boxes[i - 1].y + boxes[i - 1].height);
+    }
+    for (const box of boxes) {
+      expect(Math.abs(box.x - boxes[0].x)).toBeLessThan(1);
+      expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test('zones page lists equipment and deep-links into booking', async ({ page }) => {
     await page.goto('/zones');
     await expect(page.getByRole('heading', { name: 'Our setups' })).toBeVisible();
@@ -117,7 +144,10 @@ test.describe('public website smoke', () => {
     await expect(page.getByRole('heading', { name: 'Contact', exact: true })).toBeVisible();
     const contactMain = page.locator('#main');
     await expect(contactMain.getByText('42 MG Road, Bengaluru')).toBeVisible();
-    await expect(contactMain.getByRole('link', { name: '+91 98765 43210' })).toBeVisible();
+    await expect(contactMain.getByRole('link', { name: /Call us.*\+91 98765 43210/ })).toHaveAttribute('href', 'tel:+919876543210');
+    await expect(contactMain.getByRole('link', { name: /WhatsApp.*Chat with us/ })).toHaveAttribute('href', 'https://wa.me/919876543210');
+    await expect(contactMain.getByRole('link', { name: /Email us.*hello@nodegaminghub\.example/ })).toHaveAttribute('href', 'mailto:hello@nodegaminghub.example');
+    await expect(contactMain.getByRole('link', { name: /Instagram.*Follow us/ })).toHaveAttribute('href', 'https://www.instagram.com/nodegaminghub');
     await expect(contactMain.getByRole('link', { name: 'Get directions' })).toBeVisible();
     await expect(contactMain.getByText('Mon – Fri')).toBeVisible();
     await expect(page.getByRole('contentinfo').getByText('42 MG Road, Bengaluru')).toHaveCount(0);

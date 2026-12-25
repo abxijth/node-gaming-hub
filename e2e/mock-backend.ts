@@ -38,7 +38,7 @@ const SETTINGS: Record<string, unknown> = {
   email: 'hello@nodegaminghub.example',
   address: '42 MG Road, Bengaluru',
   map_url: '',
-  instagram_url: '',
+  instagram_url: 'https://www.instagram.com/nodegaminghub',
   upi_id: 'nodegaminghub@upi',
   upi_name: 'Node Gaming Hub',
   hold_minutes: 30,

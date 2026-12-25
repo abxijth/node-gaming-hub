@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Instagram, Mail, MessageCircle, Phone, type LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,9 +16,14 @@ import { apiPost } from '@/lib/api';
 import { getSettingString } from '@/lib/content';
 import { openingHoursSummary } from '@/lib/time';
 import { contactSchema, type ContactFormValues } from '@/lib/validation';
-import { getErrorMessage } from '@/lib/utils';
+import { cn, getErrorMessage } from '@/lib/utils';
 import { venuePhotos } from '@/lib/venueMedia';
 import { toWhatsAppNumber } from '@/lib/whatsapp';
+
+function BreakableEmail({ email }: { email: string }) {
+  const parts = email.match(/[^@.]+[@.]?/g) ?? [email];
+  return <>{parts.map((part, index) => <span key={`${part}-${index}`}>{index > 0 && <wbr />}{part}</span>)}</>;
+}
 
 export function ContactPage() {
   const { data } = useSiteData();
@@ -35,6 +40,55 @@ export function ContactPage() {
   const [token, setToken] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  type ContactLink = {
+    label: string;
+    value: string;
+    href: string;
+    icon: LucideIcon;
+    iconClass: string;
+    hoverClass: string;
+    valueClass?: string;
+    external?: boolean;
+  };
+
+  const contactLinks: ContactLink[] = [
+    ...(phone ? [{
+      label: 'Call us',
+      value: phone,
+      href: `tel:${phone.replace(/\s+/g, '')}`,
+      icon: Phone,
+      iconClass: 'from-sky-400 to-blue-500 shadow-sky-500/25',
+      hoverClass: 'hover:border-sky-400/40 hover:bg-sky-400/[0.06]',
+    }] : []),
+    ...(whatsapp ? [{
+      label: 'WhatsApp',
+      value: 'Chat with us',
+      href: `https://wa.me/${whatsapp}`,
+      icon: MessageCircle,
+      iconClass: 'from-emerald-400 to-green-500 shadow-emerald-500/25',
+      hoverClass: 'hover:border-emerald-400/40 hover:bg-emerald-400/[0.06]',
+      external: true,
+    }] : []),
+    ...(email ? [{
+      label: 'Email us',
+      value: email,
+      href: `mailto:${email}`,
+      icon: Mail,
+      iconClass: 'from-amber-400 to-orange-500 shadow-amber-500/25',
+      hoverClass: 'hover:border-amber-400/40 hover:bg-amber-400/[0.06]',
+      valueClass: 'text-[12px] leading-5',
+    }] : []),
+    ...(instagram ? [{
+      label: 'Instagram',
+      value: 'Follow us',
+      href: instagram,
+      icon: Instagram,
+      iconClass: 'from-fuchsia-500 via-pink-500 to-orange-400 shadow-pink-500/25',
+      hoverClass: 'hover:border-pink-400/40 hover:bg-pink-400/[0.06]',
+      external: true,
+    }] : []),
+  ];
 
   const {
     register,
@@ -94,14 +148,48 @@ export function ContactPage() {
                 </dl>
               </CardContent>
             </Card>
-            {(phone || email || whatsapp || instagram) && (
+            {contactLinks.length > 0 && (
               <Card>
                 <CardHeader><h2 className="text-3xl font-bold">Call or message</h2></CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                  {phone && <Button asChild variant="outline" size="sm"><a href={`tel:${phone.replace(/\s+/g, '')}`}>{phone}</a></Button>}
-                  {email && <Button asChild variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal break-all"><a href={`mailto:${email}`}>{email}</a></Button>}
-                  {whatsapp && <Button asChild variant="outline" size="sm"><a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">WhatsApp</a></Button>}
-                  {instagram && <Button asChild variant="outline" size="sm"><a href={instagram} target="_blank" rel="noreferrer">Instagram</a></Button>}
+                <CardContent>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                    {contactLinks.map((link, index) => {
+                      const Icon = link.icon;
+                      const isLastOdd = contactLinks.length % 2 === 1 && index === contactLinks.length - 1;
+                      return (
+                        <a
+                          key={link.label}
+                          href={link.href}
+                          {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                          className={cn(
+                            'group relative flex min-w-0 items-center gap-3 rounded-lg border bg-background/40 p-3 transition-colors',
+                            link.hoverClass,
+                            isLastOdd && 'col-span-full',
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'grid size-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br text-white shadow-sm transition-transform group-hover:scale-105',
+                              link.iconClass,
+                            )}
+                          >
+                            <Icon className="size-5" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{link.label}</span>
+                            <span className={cn('mt-0.5 block break-words text-sm font-semibold leading-snug text-foreground', link.valueClass)}>
+                              {link.label === 'Email us' ? <BreakableEmail email={link.value} /> : link.value}
+                            </span>
+                          </span>
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="absolute right-3 top-3 size-4 text-muted-foreground transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+                          />
+                        </a>
+                      );
+                    })}
+                  </div>
                 </CardContent>
               </Card>
             )}
