@@ -404,7 +404,7 @@ const DEMO_PENDING_PAYMENT = {
   notes: 'Submitted by customer',
   created_at: new Date(now - 10 * 60 * 1000).toISOString(),
   verified_at: null,
-  booking: { reference: 'NGH-UPI001', customer_name: 'Ravi Kumar' },
+  booking: { reference: 'NGH-UPI001', customer_name: 'Ravi Kumar', customer_phone: '9876543212' },
   membership: null,
 };
 
@@ -420,7 +420,7 @@ const DEMO_VERIFIED_PAYMENT = {
   notes: 'Paid at desk',
   created_at: new Date(now - 30 * 60 * 1000).toISOString(),
   verified_at: new Date(now - 30 * 60 * 1000).toISOString(),
-  booking: { reference: DEMO_BOOKING.reference, customer_name: DEMO_BOOKING.customer_name },
+  booking: { reference: DEMO_BOOKING.reference, customer_name: DEMO_BOOKING.customer_name, customer_phone: DEMO_BOOKING.customer_phone },
   membership: null,
 };
 
@@ -755,7 +755,7 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
           ...structuredClone(DEMO_VERIFIED_PAYMENT), id: `${key}-payment`, booking_id: key,
           amount_paise: paid, method: booking.payment_method, verified_at: new Date().toISOString(),
           reference: String(payload.payment_reference || ''),
-          booking: { reference: booking.reference, customer_name: booking.customer_name },
+          booking: { reference: booking.reference, customer_name: booking.customer_name, customer_phone: booking.customer_phone },
         });
         await json(route, 200, booking);
         return;
@@ -1052,7 +1052,7 @@ export async function installBackendMocks(page: Page, options: MockOptions = {})
         ...DEMO_PENDING_PAYMENT,
         id: crypto.randomUUID(),
         booking_id: booking.id,
-        booking: { reference: booking.reference, customer_name: booking.customer_name },
+        booking: { reference: booking.reference, customer_name: booking.customer_name, customer_phone: booking.customer_phone },
         reference: String(body.upi_reference),
         amount_paise: booking.balance_paise,
         created_at: new Date().toISOString(),

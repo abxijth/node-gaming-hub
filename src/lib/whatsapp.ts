@@ -34,7 +34,12 @@ function businessName(settings: SettingsMap): string {
 export function bookingConfirmedMessage(booking: Booking, settings: SettingsMap): string {
   const amount = booking.total_paise > 0 ? ` Total: ${formatPaise(booking.total_paise)}.` : '';
   const location = getSettingString(settings, 'address');
-  return `Hi ${booking.customer_name}, your ${businessName(settings)} booking is confirmed! Ref ${booking.reference}: ${booking.zone?.name ?? 'Gaming session'} for ${booking.players} player${booking.players > 1 ? 's' : ''} on ${bookingTime(booking)}.${amount}${location ? ` Address: ${location}.` : ''} See you there!`;
+  const payment = booking.payment_method === 'pay_at_venue' && booking.payment_status !== 'paid'
+    ? ' Pay at the venue on arrival.'
+    : booking.payment_method === 'upi' && booking.payment_status !== 'paid'
+      ? ' UPI payment has not been verified; please submit your UTR on the booking page if you have paid.'
+      : '';
+  return `Hi ${booking.customer_name}, your ${businessName(settings)} booking is confirmed! Ref ${booking.reference}: ${booking.zone?.name ?? 'Gaming session'} for ${booking.players} player${booking.players > 1 ? 's' : ''} on ${bookingTime(booking)}.${amount}${payment}${location ? ` Address: ${location}.` : ''} See you there!`;
 }
 
 export function bookingCancelledMessage(booking: Booking, settings: SettingsMap): string {

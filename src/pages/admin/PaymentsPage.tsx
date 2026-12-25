@@ -14,10 +14,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AdminPageHeader, EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/admin/ui';
 import { useAdminCollections } from '@/hooks/useAdminCollections';
+import { useSiteData } from '@/hooks/useSiteData';
 import { friendlyError, rpc, todayIst } from '@/lib/admin';
+import { prepareConfirmationWhatsApp } from '@/lib/confirmationWhatsApp';
 import { downloadCsv } from '@/lib/csv';
 import { formatIstDateTime } from '@/lib/time';
+import type { Booking } from '@/lib/types';
 import { formatPaise } from '@/lib/utils';
+import { bookingConfirmedMessage, buildCustomerWhatsAppLink } from '@/lib/whatsapp';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 
@@ -49,6 +53,7 @@ const PAGE_SIZE = 50;
 
 export function PaymentsPage() {
   const queryClient = useQueryClient();
+  const { data: site } = useSiteData();
   const [params, setParams] = useSearchParams();
   const requestedView = params.get('view');
   const view: LedgerView = requestedView === 'today' || requestedView === 'history' ? requestedView : 'review';
@@ -109,9 +114,18 @@ export function PaymentsPage() {
 
   const submitReview = async () => {
     if (!reviewing || (reviewing.action === 'verify' && !checkedReceipt)) return;
+    const bookingId = reviewing.payment.booking_id;
+    const canOpenMessage = reviewing.action === 'verify' && reviewing.payment.method === 'upi' &&
+      Boolean(bookingId && reviewing.payment.booking?.customer_phone);
+    const messageTab = prepareConfirmationWhatsApp(canOpenMessage);
     setBusy(true);
     setError(null);
     try {
+      let wasPending = false;
+      if (canOpenMessage && bookingId) {
+        const { data } = await supabase.from('bookings').select('status').eq('id', bookingId).single();
+        wasPending = data?.status === 'pending';
+      }
       await rpc('admin_review_payment', {
         p_payment_id: reviewing.payment.id,
         p_action: reviewing.action,
@@ -119,6 +133,31 @@ export function PaymentsPage() {
       });
       const past: Record<ReviewAction, string> = { verify: 'verified', reject: 'rejected', refund: 'refunded' };
       toast.success(`Payment ${past[reviewing.action]}.`);
+      if (wasPending && bookingId) {
+        try {
+          const { data, error: bookingError } = await supabase.from('bookings')
+            .select('reference,customer_name,customer_phone,starts_at,total_paise,players,payment_method,payment_status,status,zone:zones(name)')
+            .eq('id', bookingId).single();
+          if (bookingError) throw bookingError;
+          if (data.status === 'confirmed') {
+            const url = buildCustomerWhatsAppLink(data.customer_phone,
+              bookingConfirmedMessage(data as unknown as Booking, site?.settings ?? {}));
+            if (!url) {
+              messageTab.cancel();
+              toast.warning('Booking confirmed, but this customer has no valid WhatsApp number.');
+            } else if (!messageTab.open(url)) {
+              toast.info('Booking confirmed. Open the booking’s WhatsApp button to send the customer their details.');
+            }
+          } else {
+            messageTab.cancel(); // Partial payment or expired hold: do not claim confirmation.
+          }
+        } catch {
+          messageTab.cancel();
+          toast.warning('Payment verified. Check the booking before messaging the customer.');
+        }
+      } else {
+        messageTab.cancel();
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-payments'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-collections'] }),
@@ -128,6 +167,7 @@ export function PaymentsPage() {
       ]);
       setReviewing(null);
     } catch (err) {
+      messageTab.cancel();
       setError(friendlyError(err));
     } finally {
       setBusy(false);

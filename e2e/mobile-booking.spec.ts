@@ -79,7 +79,6 @@ test.describe('mobile booking journey', () => {
 
     await page.locator('#bk-name').fill('Asha Rao');
     await page.locator('#bk-phone').fill('9876543210');
-    await page.getByRole('checkbox', { name: /Send my booking reference and payment instructions by SMS/ }).check();
     await expect(submit).toBeEnabled();
     await submit.click();
 
@@ -99,7 +98,6 @@ test.describe('mobile booking journey', () => {
     expect(request.duration_id).toBe(DURATION_IDS.console60);
     expect(request.players).toBe(2);
     expect(request.payment_method).toBe('pay_at_venue');
-    expect(request.sms_opt_in).toBe(true);
     expect(request.turnstile_token).toBe('dev-bypass-token');
     expect(request.idempotency_key).toMatch(/^bk_/);
     expect(request.name).toBe('Asha Rao');
@@ -119,8 +117,18 @@ test.describe('mobile booking journey', () => {
       .getByRole('listitem').filter({ hasText: 'Asha Rao' });
     await confirmation.getByRole('button', { name: 'Review' }).click();
     const details = page.getByRole('dialog', { name: /Booking NGH-E2E123/ });
-    await details.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await page.context().route('https://wa.me/**', (route) => route.fulfill({ status: 200, body: 'WhatsApp test destination' }));
+    const [messageTab] = await Promise.all([
+      page.waitForEvent('popup'),
+      details.getByRole('button', { name: 'Confirm & open WhatsApp' }).click(),
+    ]);
     await expect(details.getByText('Confirmed', { exact: true })).toBeVisible();
+    await expect.poll(() => messageTab.url()).toContain('https://wa.me/919876543210?text=');
+    const message = new URL(messageTab.url()).searchParams.get('text');
+    expect(message).toContain('booking is confirmed');
+    expect(message).toContain('NGH-E2E123');
+    expect(message).toContain('Pay at the venue on arrival.');
+    await messageTab.close();
 
     await page.goto(customerPage);
     await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
@@ -134,13 +142,11 @@ test.describe('mobile booking journey', () => {
     await chooseSlotAndDetails(page);
 
     await page.getByRole('radio', { name: /Pay via UPI/ }).check();
-    await page.getByRole('checkbox', { name: /Send my booking reference and payment instructions by SMS/ }).check();
     const submit = page.getByRole('button', { name: 'Reserve my slot' });
     await expect(submit).toBeEnabled();
     await submit.click();
 
     await expect(page).toHaveURL(/\/booking\/success\?ref=NGH-E2E123$/);
-    expect(state.bookingRequests[0].sms_opt_in).toBe(true);
     expect(state.bookingRequests[0].payment_method).toBe('upi');
     await expect(page.getByText('Pay ₹150 via UPI')).toBeVisible();
     await expect(page.getByText('nodegaminghub@upi')).toBeVisible();
@@ -183,11 +189,75 @@ test.describe('mobile booking journey', () => {
     await payment.getByRole('link', { name: 'Review', exact: true }).click();
     const review = page.getByRole('dialog', { name: 'Verify payment' });
     await review.getByRole('checkbox').click();
-    await review.getByRole('button', { name: 'Verify payment', exact: true }).click();
+    await page.context().route('https://wa.me/**', (route) => route.fulfill({ status: 200, body: 'WhatsApp test destination' }));
+    const [messageTab] = await Promise.all([
+      page.waitForEvent('popup'),
+      review.getByRole('button', { name: 'Verify payment', exact: true }).click(),
+    ]);
     await expect(review).toBeHidden();
+    await expect.poll(() => messageTab.url()).toContain('https://wa.me/919876543210?text=');
+    const verifiedMessage = new URL(messageTab.url()).searchParams.get('text');
+    expect(verifiedMessage).toContain('NGH-E2E123');
+    expect(verifiedMessage).toContain('booking is confirmed');
+    expect(verifiedMessage).not.toContain('payment has not been verified');
+    await messageTab.close();
     await page.goto(customerPage);
     await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
+  });
+
+  test('staff confirming an unpaid UPI booking opens a message that does not claim payment is verified', async ({ page }) => {
+    await page.goto('/booking');
+    await page.getByRole('heading', { name: 'Pick a date & start time' })
+      .locator('..').locator('..').locator('button[aria-label]').nth(2).click();
+    await chooseSlotAndDetails(page);
+    await page.getByRole('radio', { name: /Pay via UPI/ }).check();
+    await page.getByRole('button', { name: 'Reserve my slot' }).click();
+    await expect(page).toHaveURL(/\/booking\/success\?ref=NGH-E2E123/);
+
+    await page.goto('/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill('staff@test.local');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('region', { name: 'Needs attention' })
+      .getByRole('listitem').filter({ hasText: 'Asha Rao' }).getByRole('button', { name: 'Review' }).click();
+    const details = page.getByRole('dialog', { name: /Booking NGH-E2E123/ });
+    await page.context().route('https://wa.me/**', (route) => route.fulfill({ status: 200, body: 'WhatsApp test destination' }));
+    const [messageTab] = await Promise.all([
+      page.waitForEvent('popup'),
+      details.getByRole('button', { name: 'Confirm & open WhatsApp' }).click(),
+    ]);
+    await expect(details.getByText('Confirmed', { exact: true })).toBeVisible();
+    await expect.poll(() => messageTab.url()).toContain('https://wa.me/919876543210?text=');
+    expect(new URL(messageTab.url()).searchParams.get('text')).toContain('UPI payment has not been verified');
+    await messageTab.close();
+  });
+
+  test('a failed confirmation closes the prepared tab without opening a WhatsApp message', async ({ page }) => {
+    await page.goto('/booking');
+    await page.getByRole('heading', { name: 'Pick a date & start time' })
+      .locator('..').locator('..').locator('button[aria-label]').nth(2).click();
+    await chooseSlotAndDetails(page);
+    await page.getByRole('button', { name: 'Reserve my slot' }).click();
+    await expect(page).toHaveURL(/\/booking\/success\?ref=NGH-E2E123/);
+
+    await page.goto('/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill('staff@test.local');
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('region', { name: 'Needs attention' })
+      .getByRole('listitem').filter({ hasText: 'Asha Rao' }).getByRole('button', { name: 'Review' }).click();
+    const details = page.getByRole('dialog', { name: /Booking NGH-E2E123/ });
+    await page.route('**/rest/v1/rpc/admin_update_booking_status', (route) => route.fulfill({
+      status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'INVALID_TRANSITION' }),
+    }));
+    const [messageTab] = await Promise.all([
+      page.waitForEvent('popup'),
+      details.getByRole('button', { name: 'Confirm & open WhatsApp' }).click(),
+    ]);
+    await expect(details.getByRole('alert')).toContainText('That status change is not allowed.');
+    await expect.poll(() => messageTab.isClosed()).toBe(true);
+    await expect(details.getByText('Pending', { exact: true }).first()).toBeVisible();
   });
 
   test('only pay at venue is offered before the owner configures a UPI ID', async ({ page }) => {

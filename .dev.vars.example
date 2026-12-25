@@ -15,11 +15,3 @@ TURNSTILE_SECRET_KEY=YOUR_TURNSTILE_SECRET_KEY
 # when ENVIRONMENT !== "production". Remove/omit in the production environment.
 DEV_BYPASS_CAPTCHA=true
 ENVIRONMENT=development
-
-# Optional booking SMS via MSG91. Do NOT enable until DLT sender and both flows
-# are approved and the business accepts provider billing.
-SMS_ENABLED=false
-MSG91_AUTH_KEY=
-MSG91_SENDER_ID=
-MSG91_FLOW_PAY_AT_VENUE=
-MSG91_FLOW_UPI=

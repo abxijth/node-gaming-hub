@@ -72,4 +72,22 @@ describe('WhatsApp helpers', () => {
     expect(renewed).toContain('renewed');
     expect(renewed).toContain('50 gaming hours');
   });
+
+  it('does not imply that confirming an unpaid booking verifies payment', () => {
+    expect(bookingConfirmedMessage({
+      ...baseBooking, payment_method: 'pay_at_venue', payment_status: 'unpaid',
+    }, settings)).toContain('Pay at the venue on arrival.');
+    const upi = bookingConfirmedMessage({
+      ...baseBooking, payment_method: 'upi', payment_status: 'pending_verification',
+    }, settings);
+    expect(upi).toContain('UPI payment has not been verified');
+    expect(upi).toContain('NGH-ABC12345');
+    const paidUpi = bookingConfirmedMessage({
+      ...baseBooking, payment_method: 'upi', payment_status: 'paid',
+    }, settings);
+    expect(paidUpi).not.toContain('not been verified');
+    expect(bookingConfirmedMessage({
+      ...baseBooking, payment_method: 'pay_at_venue', payment_status: 'paid',
+    }, settings)).not.toContain('Pay at the venue on arrival.');
+  });
 });

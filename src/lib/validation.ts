@@ -18,7 +18,6 @@ export const bookingDetailsSchema = z.object({
   phone: phoneField,
   email: z.union([z.string().trim().email('Enter a valid email address'), z.literal('')]).optional(),
   payment_method: z.enum(['pay_at_venue', 'upi']),
-  sms_opt_in: z.boolean().default(false),
   membership_code: z
     .string()
     .trim()

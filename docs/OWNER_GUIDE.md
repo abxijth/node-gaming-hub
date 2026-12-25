@@ -51,12 +51,12 @@ Go to **Bookings**. You can search by reference, name, phone or zone and filter 
 | **No-show** | Customer did not arrive. | Finished. |
 
 ### Common tasks
-- **Confirm a booking:** open the booking row → detail → Confirm. The customer sees updated status on their success page.
+- **Confirm a booking:** open the booking row → detail → **Confirm & open WhatsApp**. The booking is confirmed first, then a prefilled message with its reference opens for the customer's number. **Press Send in WhatsApp** yourself; opening the chat does not send anything. If confirmation fails, no message opens. If the browser blocks the popup, use the WhatsApp button in the confirmed booking detail. The customer also sees updated status on the success page.
 - **Walk-in:** click **New walk-in** (or from Bookings) → choose zone, duration, players, start time and customer details → creates a **confirmed** booking and allocates equipment immediately.
 - **Reschedule:** open the booking → Reschedule → choose a new date/time from available slots → confirm. The system frees the old equipment and allocates new equipment atomically.
 - **Cancel:** open the booking → Cancel (a reason can be recorded). Check the hub's cancellation/refund terms for any payment refunds.
 - **Check-in with membership:** for a booking paid by membership code, checking it in (or completing directly from confirmed) deducts the session length in minutes from the member's balance. If the code could not be validated at booking, you can link/verify at the desk; if membership can't be applied, unlink it and record payment instead.
-- **WhatsApp customer:** the WhatsApp icon opens a prefilled `wa.me` message to the customer's number. Messages are only sent when you press send in WhatsApp — the system never sends SMS/WhatsApp automatically.
+- **WhatsApp customer:** the WhatsApp icon opens a prefilled `wa.me` message to the customer's number. Messages are only sent when you press Send in WhatsApp — the system never sends SMS/WhatsApp automatically. Verifying a **full UPI payment** may confirm a pending booking in the same action; that also opens the confirmed-message draft. Partial payments and expired holds do not open a confirmation message. If your browser blocks popups, use the WhatsApp button on the confirmed booking.
 
 ### Calendar
 **Calendar** shows bookings by day in IST so you can spot busy periods, closures and gaps at a glance.
@@ -64,9 +64,6 @@ Go to **Bookings**. You can search by reference, name, phone or zone and filter 
 ---
 
 ## 4. Payments
-
-### Booking SMS
-When the optional paid SMS integration has been approved and enabled by the technical administrator, customers who **tick the SMS box** get their booking reference on the mobile number they entered. Pay-at-venue and UPI requests use different messages. Both explicitly say the slot is a **temporary hold**, not a confirmed booking or payment receipt. Membership and opt-out bookings receive no SMS. The booking page and booking-status lookup still work if SMS fails. Never assume provider acceptance proves delivery; ask the technical administrator to check MSG91 reports if a customer did not receive a message.
 
 The hub accepts **pay at the venue** or **direct UPI** (when a UPI ID is configured). There is no online payment gateway and no automatic UPI verification.
 
@@ -77,7 +74,7 @@ In the booking detail or **Payments**, record a payment: amount, method (cash/ca
 1. Customer chooses "Pay via UPI", checks the recipient name and pays the exact amount using the UPI app link, QR or displayed ID; they submit their UTR/reference.
 2. The booking shows **Pending verification** and appears in **Dashboard → Payments to verify** and **Payments**. Submitting a UTR extends a pending hold for up to `upi_verify_hold_minutes` (default 1440 minutes), but no later than session start. It never means money arrived.
 3. **Open your UPI/bank app and check the credit yourself** against the amount and reference.
-4. If the money arrived: **Verify** in Payments (add a note). A fully paid pending booking is confirmed in the same action only if its hold is still active; a partial payment does not confirm it.
+4. If the money arrived: **Verify** in Payments (add a note). A fully paid pending booking is confirmed in the same action only if its hold is still active; a partial payment does not confirm it. When the booking is confirmed, a prefilled WhatsApp message opens for the customer — press **Send** in WhatsApp yourself. If popups are blocked, use the WhatsApp button on the booking.
 5. If it did not arrive or details are wrong: **Reject** with a reason. A still-pending booking expires and releases its station. If money arrived after a hold expired, reconcile it and arrange a manual refund or a new available booking; never promise the released slot.
 
 **Never mark a UPI payment verified without checking your bank/UPI app.** The system intentionally never auto-verifies customer references.

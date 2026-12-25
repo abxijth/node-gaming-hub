@@ -30,6 +30,7 @@ import { friendlyError, rpc, todayIst } from '@/lib/admin';
 import { ALLOWED_NEXT_STATUSES, PAYMENT_METHOD_LABELS } from '@/lib/bookingStatus';
 import { downloadCsv } from '@/lib/csv';
 import { getSettingString } from '@/lib/content';
+import { prepareConfirmationWhatsApp } from '@/lib/confirmationWhatsApp';
 import { useGames } from '@/lib/games';
 import { supabase } from '@/lib/supabase';
 import { formatIstDateTime, formatIstRange } from '@/lib/time';
@@ -514,6 +515,26 @@ function BookingDetailDialog({
     booking && booking.customer_phone ? buildCustomerWhatsAppLink(booking.customer_phone, bookingMessage(booking, settings)) : null;
   const due = booking ? Math.max(booking.total_paise - booking.amount_paid_paise, 0) : 0;
 
+  function confirmAndOpenWhatsApp() {
+    if (!booking || statusMutation.isPending) return;
+    const confirmedLink = buildCustomerWhatsAppLink(
+      booking.customer_phone,
+      bookingConfirmedMessage(booking as unknown as Booking, settings),
+    );
+    const messageTab = prepareConfirmationWhatsApp(Boolean(confirmedLink));
+    void statusMutation.mutateAsync({ status: 'confirmed' }).then((result) => {
+      if ((result as { status?: string })?.status !== 'confirmed') {
+        messageTab.cancel();
+        return;
+      }
+      if (!confirmedLink) {
+        toast.warning('Booking confirmed, but this customer has no valid WhatsApp number.');
+      } else if (!messageTab.open(confirmedLink)) {
+        toast.info('Booking confirmed. Use the WhatsApp button below to send the customer their details.');
+      }
+    }).catch(() => messageTab.cancel());
+  }
+
   return (
     <Sheet open={Boolean(bookingId)} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="admin-workspace w-full overflow-y-auto sm:max-w-xl">
@@ -700,11 +721,11 @@ function BookingDetailDialog({
                       size="sm"
                       variant={status === 'confirmed' || status === 'checked_in' ? 'default' : 'outline'}
                       disabled={statusMutation.isPending || (status === 'checked_in' && due > 0 && !booking.membership_id)}
-                      onClick={() => statusMutation.mutate({ status })}
+                      onClick={() => status === 'confirmed' ? confirmAndOpenWhatsApp() : statusMutation.mutate({ status })}
                     >
                       {status === 'checked_in' ? <Check className="h-4 w-4" /> : status === 'no_show' ? <UserX className="h-4 w-4" /> : null}
                       {status === 'confirmed'
-                        ? 'Confirm'
+                        ? 'Confirm & open WhatsApp'
                         : status === 'checked_in'
                           ? 'Check in'
                           : status === 'completed'
