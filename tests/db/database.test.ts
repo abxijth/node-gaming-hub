@@ -1367,6 +1367,8 @@ describe('payments (manual UPI verification and recording)', () => {
     expect(confirmed).toMatchObject({ status: 'confirmed', payment_status: 'paid' });
     const history = await pool.query('select to_status, reason from booking_status_history where booking_id = $1 order by id', [paid.id]);
     expect(history.rows.at(-1)).toEqual({ to_status: 'confirmed', reason: 'UPI payment verified by staff' });
+    const confirmedResources = await pool.query('select count(*)::int as c from booking_resources where booking_id = $1 and is_active', [paid.id]);
+    expect(confirmedResources.rows[0].c).toBe(1);
 
     const rejected = await createOnlineBooking(bookingPayload({
       payment_method: 'upi', starts_at: futureSlot(4), idempotency_key: 'upi-reject',
